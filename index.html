@@ -276,6 +276,15 @@
   .pedido-item{flex-direction:column; align-items:stretch; gap:6px;}
   .pedido-item .item-line{display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;}
   .pedido-item .item-col{flex:1 1 110px; min-width:0;}
+  .guardando-overlay{position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px;}
+  .guardando-caja{background:#fff; color:#2D440A; border-radius:14px; padding:22px 20px; max-width:340px; width:100%; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.25);}
+  .guardando-spinner{width:42px; height:42px; margin:0 auto 12px; border:4px solid var(--wheat-dark, #E6EDB9); border-top-color:#405E10; border-radius:50%; animation:guardandoGira .8s linear infinite;}
+  @keyframes guardandoGira{to{transform:rotate(360deg);}}
+  .guardando-titulo{font-weight:700; font-size:18px; margin-bottom:6px;}
+  .guardando-sub{font-size:14px; opacity:.85;}
+  .guardando-lento{margin-top:10px; font-size:13px; color:#8C3D1D;}
+  .pedido-item .combo-huecos{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;}
+  .pedido-item .item-combo{margin-top:6px; padding:8px; border-radius:8px; background:var(--wheat, #f5efe0);}
   .pedido-item .item-col-prod{flex:2 1 170px; position:relative;}
   .pedido-item .item-col.qty{flex:0 0 78px; max-width:78px;}
   .pedido-item .item-col.precio{flex:1 1 100px; max-width:160px;}
@@ -352,6 +361,7 @@
   .aviso-reporte{background:#F8E6DC; border:1px solid #E8BFA9; color:var(--rust-dark); border-radius:12px; padding:10px 12px; margin-bottom:14px; font-size:13.5px;}
   .aviso-reporte .fila{display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px dashed #E8BFA9;}
   .aviso-reporte .fila:first-of-type{border-top:none;}
+  .aviso-stock{background:#F8E6DC; border:1px solid #E8BFA9; color:var(--rust-dark); border-radius:12px; padding:10px 12px; font-size:13.5px;}
   #tablaReporte th.grupo{text-align:center; border-left:1px solid var(--line);}
   #tablaReporte th.sub, #tablaReporte td.num{text-align:center;}
   #tablaReporte td.ini, #tablaReporte th.ini{border-left:1px solid var(--line);}
@@ -421,6 +431,8 @@
   .autocomplete-item:last-child{border-bottom:none;}
   .autocomplete-item:hover, .autocomplete-item.active{background:var(--wheat);}
   .autocomplete-item .sub{display:block; font-size:11.5px; color:var(--ink-soft);}
+  .autocomplete-item.crear{color:var(--olive, #405E10); font-weight:600;}
+  .insumo-nuevo{margin-top:6px; padding:8px; border-radius:10px; background:var(--wheat);}
   .toast{
     position:fixed;
     bottom:20px;
@@ -711,6 +723,7 @@
         </div>
       </div>
 
+      <div id="avisoStockPedido" class="aviso-stock" style="display:none; margin-top:8px;"></div>
       <div style="margin-top:6px; display:flex; gap:10px; flex-wrap:wrap;">
         <button class="btn" id="btnGuardarPedido">Guardar pedido</button>
         <button class="btn secondary" id="btnGenerarMensaje">Generar mensaje</button>
@@ -849,6 +862,7 @@
       <select id="prodCategoria">
         <option value="focaccia">Focaccia (Grande / Mediana)</option>
         <option value="caja">Caja de bites (x6 unidades)</option>
+        <option value="combo">Combo / Kit (ej: Caja Navidad)</option>
       </select>
 
       <label id="prodVariantesLabel" style="margin-top:6px;">Tamaños y precio de cada tamaño</label>
@@ -990,7 +1004,20 @@
       <div class="row" id="compraCamposInsumo">
         <div>
           <label>Insumo</label>
-          <select id="compraInsumo"></select>
+          <div style="position:relative;">
+            <input type="text" id="compraInsumoBusqueda" placeholder="Escribe el insumo… (ej: harina)" autocomplete="off">
+            <div id="compraInsumoSugerencias" class="autocomplete-list"></div>
+          </div>
+          <select id="compraInsumo" style="display:none;"></select>
+          <div id="compraInsumoNuevo" class="insumo-nuevo" style="display:none;">
+            <div class="muted" style="font-size:12.5px; margin-bottom:4px;">Crear insumo <strong class="insumo-nuevo-nombre"></strong> · ¿en qué unidad lo manejas?</div>
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+              <input type="text" id="compraInsumoNuevoUnidad" list="unidadesInsumo" placeholder="Ej: g, ml, und" style="flex:1 1 90px; margin:0;">
+              <datalist id="unidadesInsumo"><option value="g"><option value="kg"><option value="ml"><option value="l"><option value="und"><option value="paquete"></datalist>
+              <button type="button" class="btn small" id="btnCrearInsumoCompra" style="margin:0;">Crear</button>
+              <button type="button" class="btn secondary small" id="btnCancelarInsumoCompra" style="margin:0;">Cancelar</button>
+            </div>
+          </div>
         </div>
         <div>
           <label>Cantidad comprada</label>
@@ -1068,6 +1095,7 @@
         <div class="factura-estado" id="compraFacturaEstado"></div>
       </div>
       <button class="btn" id="btnGuardarCompra">Registrar compra</button>
+      <button class="btn secondary" id="btnCancelarEdicionCompra" style="display:none;">Cancelar edición</button>
     </div>
 
     <div class="card">
@@ -1420,6 +1448,14 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div id="guardandoOverlay" class="guardando-overlay" style="display:none;" role="alert" aria-live="assertive">
+  <div class="guardando-caja">
+    <div class="guardando-spinner"></div>
+    <div class="guardando-titulo">Guardando información…</div>
+    <div class="guardando-sub">Espera a que termine. No vuelvas a tocar Guardar ni cierres la app.</div>
+    <div class="guardando-lento" style="display:none;">Está tardando más de lo normal: revisa la conexión a internet. <strong>No lo vuelvas a ingresar</strong>; se termina de guardar solo.</div>
+  </div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -1711,19 +1747,72 @@ function aplicarRol(){
   });
 })();
 
+// ---- Aviso "Guardando información…" ----
+// Toda escritura que el usuario dispara (guardar, editar, eliminar, cambiar estado…) muestra el aviso
+// y bloquea la pantalla hasta que termina, para que nadie repita la acción y se duplique la información.
+// Las escrituras automáticas de fondo (sin que nadie haya tocado nada) no muestran el aviso.
+let escriturasPendientes = 0, ultimaInteraccion = 0, guardandoManual = 0, ocultarGuardandoT = null, avisoLentoT = null;
+['pointerdown', 'keydown', 'click'].forEach(ev=>document.addEventListener(ev, ()=>{ ultimaInteraccion = Date.now(); }, true));
+function overlayGuardando(){ return document.getElementById('guardandoOverlay'); }
+// Mientras se guarda no pasa ningún clic ni Enter (ni siquiera con el teclado)
+['click', 'keydown'].forEach(ev=>document.addEventListener(ev, e=>{
+  if(e.isTrusted && guardandoVisible() && !overlayGuardando().contains(e.target)){ e.stopImmediatePropagation(); e.preventDefault(); }
+}, true));
+function guardandoVisible(){ const o = overlayGuardando(); return !!o && o.style.display !== 'none'; }
+function mostrarGuardando(texto){
+  const o = overlayGuardando();
+  if(!o) return;
+  clearTimeout(ocultarGuardandoT);
+  if(texto || !guardandoVisible()) o.querySelector('.guardando-titulo').textContent = texto || 'Guardando información…';
+  if(!guardandoVisible()){
+    o.querySelector('.guardando-lento').style.display = 'none';
+    o.style.display = 'flex';
+    clearTimeout(avisoLentoT);
+    avisoLentoT = setTimeout(()=>{ o.querySelector('.guardando-lento').style.display = ''; }, 12000);
+  }
+}
+function ocultarGuardandoSiTermino(inmediato){
+  clearTimeout(ocultarGuardandoT);
+  if(inmediato && escriturasPendientes === 0 && guardandoManual === 0){
+    clearTimeout(avisoLentoT);
+    const o = overlayGuardando();
+    if(o) o.style.display = 'none';
+    return;
+  }
+  // pequeña espera: entre dos escrituras seguidas de la misma acción el aviso no parpadea
+  ocultarGuardandoT = setTimeout(()=>{
+    if(escriturasPendientes > 0 || guardandoManual > 0) return;
+    clearTimeout(avisoLentoT);
+    const o = overlayGuardando();
+    if(o) o.style.display = 'none';
+  }, 250);
+}
+// Para acciones de varios pasos: mantiene el aviso desde el clic hasta el final
+async function conAvisoGuardando(texto, fn){
+  guardandoManual++;
+  mostrarGuardando(texto);
+  try{ return await fn(); }
+  finally{ guardandoManual--; ocultarGuardandoSiTermino(true); }
+}
+async function conIndicadorEscritura(fn){
+  if(guardandoVisible() || guardandoManual > 0 || Date.now() - ultimaInteraccion < 5000) mostrarGuardando();
+  escriturasPendientes++;
+  try{ return await fn(); }
+  finally{ escriturasPendientes--; ocultarGuardandoSiTermino(); }
+}
 async function firebaseGuardarDoc(coleccion, objeto){
-  await db.collection(coleccion).doc(objeto.id).set(objeto);
+  await conIndicadorEscritura(()=>db.collection(coleccion).doc(objeto.id).set(objeto));
 }
 async function firebaseEliminarDoc(coleccion, id){
-  await db.collection(coleccion).doc(id).delete();
+  await conIndicadorEscritura(()=>db.collection(coleccion).doc(id).delete());
 }
 // Incremento atómico de stock: evita choques si dos pedidos descuentan
 // el mismo insumo casi al mismo tiempo (a diferencia de leer-modificar-guardar).
 // El stock se guarda por ciudad dentro del insumo: stockCiudad = {barranquilla: n, bogota: n}
 async function firebaseIncrementarStock(insumoId, delta, ciudad){
-  await db.collection('insumos').doc(insumoId).update({
+  await conIndicadorEscritura(()=>db.collection('insumos').doc(insumoId).update({
     ['stockCiudad.' + claveCiudad(ciudad)]: firebase.firestore.FieldValue.increment(delta)
-  });
+  }));
 }
 
 // ---------- Ciudades (stock y costos separados por ciudad) ----------
@@ -1736,6 +1825,108 @@ function esBajoStock(ins, ciudad){
   const st = stockDe(ins, ciudad), min = minimoDe(ins, ciudad);
   return st < 0 || (min > 0 && st <= min);
 }
+// ---- Inventario por fecha de producción ----
+// Un pedido con producción futura queda "pendiente" (inventarioPendiente = true): su consumo está
+// COMPROMETIDO pero no se descuenta. El día de producción (o después) se descuenta solo, una única vez
+// (consumoCiudad = ciudad donde se descontó). Pedidos de hoy o fechas pasadas se descuentan al guardar.
+function pedidoPendienteInventario(p){ return !!p && p.inventarioPendiente === true; }
+function consumoDePedido(items){
+  const m = {};
+  (items || []).forEach(it=>recetaParaConsumo(it).forEach(r=>{ m[r.insumoId] = (m[r.insumoId] || 0) + (parseFloat(r.cantidad) || 0) * (it.cantidad || 0); }));
+  return m;
+}
+// Lo comprometido en pedidos pendientes de una ciudad (opcional: hasta una fecha de producción, sin un pedido)
+function comprometidoPorInsumo(ciudad, hastaFecha, excluirId){
+  const m = {};
+  pedidos.forEach(p=>{
+    if(!pedidoPendienteInventario(p) || p.id === excluirId) return;
+    if(ciudadValida(p.ciudad) !== ciudadValida(ciudad)) return;
+    if(hastaFecha && (p.fechaProduccion || '') > hastaFecha) return;
+    const c = consumoDePedido(p.items);
+    for(const k in c) m[k] = (m[k] || 0) + c[k];
+  });
+  return m;
+}
+// Aviso al guardar: cuánto quedaría de cada insumo del pedido el día de su producción
+function avisoStockProyectado(items, ciudad, fecha, excluirId, incluirEste){
+  const propio = consumoDePedido(items);
+  const otros = comprometidoPorInsumo(ciudad, fecha, excluirId);
+  const futuro = fecha && fecha > hoyLocal();
+  const out = [];
+  Object.keys(propio).forEach(id=>{
+    const ins = insumos.find(i=>i.id === id);
+    if(!ins) return;
+    const proy = stockDe(ins, ciudad) - (otros[id] || 0) - (incluirEste ? propio[id] : 0);
+    const min = minimoDe(ins, ciudad);
+    if(proy < 0 || (min > 0 && proy <= min)){
+      out.push(`${ins.nombre}: quedaría en ${round2(proy)} ${ins.unidad}${futuro ? ' el ' + fmtDate(fecha) : ''} en ${ciudadValida(ciudad)}${min > 0 ? ' (mínimo ' + round2(min) + ' ' + ins.unidad + ')' : ''}`);
+    }
+  });
+  return out;
+}
+function mostrarAvisoStockPedido(lista){
+  const box = document.getElementById('avisoStockPedido');
+  if(!box) return;
+  if(!lista || !lista.length){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  box.innerHTML = `<div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+      <div><strong>⚠️ Bajo stock con los pedidos programados:</strong><ul style="margin:6px 0 0 18px; padding:0;">${lista.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+      <span class="muted" style="font-size:12px;">Ya cuenta los demás pedidos que se producen antes o ese mismo día. El pedido sí quedó guardado.</span></div>
+      <button type="button" class="btn secondary small" id="btnCerrarAvisoStock" style="margin:0;">Entendido</button></div>`;
+  box.style.display = '';
+  box.querySelector('#btnCerrarAvisoStock').addEventListener('click', ()=>mostrarAvisoStockPedido(null));
+}
+// Cambia el estado de inventario de un pedido una sola vez aunque varios dispositivos lo intenten a la vez
+async function cambiarEstadoInventarioPedido(id, condicion, transformar){
+  if(usandoFirebase && db){
+    const ref = db.collection('pedidos').doc(id);
+    return await db.runTransaction(async tx=>{
+      const sn = await tx.get(ref);
+      if(!sn.exists) return null;
+      const antes = sn.data();
+      if(!condicion(antes)) return null;
+      const despues = transformar(antes);
+      tx.set(ref, despues);
+      return {antes, despues};
+    });
+  }
+  const i = pedidos.findIndex(p=>p.id === id);
+  if(i < 0 || !condicion(pedidos[i])) return null;
+  const antes = pedidos[i], despues = transformar(antes);
+  pedidos[i] = despues;
+  await savePedidos();
+  return {antes, despues};
+}
+let procesandoProduccion = false;
+async function procesarInventarioProduccion(){
+  if(procesandoProduccion || esRolCompras()) return;
+  if(!(cargaInicial.pedidos && cargaInicial.productos && cargaInicial.insumos)) return;
+  procesandoProduccion = true;
+  try{
+    const hoy = hoyLocal();
+    // a) Pedidos con producción futura que se descontaron con el sistema anterior: se devuelve
+    //    lo descontado y quedan pendientes para descontarse el día de producción
+    for(const p of pedidos.filter(x=>x.consumoCiudad && !pedidoPendienteInventario(x) && (x.fechaProduccion || '') > hoy)){
+      const r = await cambiarEstadoInventarioPedido(p.id,
+        d=>!!d.consumoCiudad && d.inventarioPendiente !== true && (d.fechaProduccion || '') > hoy,
+        d=>{ const {consumoCiudad, ...resto} = d; return {...resto, inventarioPendiente: true}; });
+      if(r) await aplicarConsumoReceta(r.antes.items || [], +1, `Se descontará el día de producción (${fmtDate(r.antes.fechaProduccion)})`, p.id, r.antes.consumoCiudad);
+    }
+    // b) Pedidos pendientes cuya producción ya llegó: se descuentan
+    for(const p of pedidos.filter(x=>pedidoPendienteInventario(x) && x.fechaProduccion && x.fechaProduccion <= hoy)){
+      const r = await cambiarEstadoInventarioPedido(p.id,
+        d=>d.inventarioPendiente === true && !!d.fechaProduccion && d.fechaProduccion <= hoy,
+        d=>{ const {inventarioPendiente, ...resto} = d; return {...resto, consumoCiudad: ciudadValida(d.ciudad), inventarioDescontadoEl: new Date().toISOString()}; });
+      if(r) await aplicarConsumoReceta(r.antes.items || [], -1, `Producción del ${fmtDate(r.antes.fechaProduccion)}`, p.id, r.despues.consumoCiudad);
+    }
+  }catch(e){
+    console.error('No se pudo actualizar el inventario por producción', e);
+  }finally{
+    procesandoProduccion = false;
+  }
+}
+// si la app queda abierta de un día para otro, revisa cada 10 minutos
+setInterval(()=>{ procesarInventarioProduccion(); }, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) procesarInventarioProduccion(); });
 function coincideCiudad(r, filtro){
   if(!filtro) return true;
   if(filtro === '__sin') return !r.ciudad;
@@ -1750,7 +1941,8 @@ function restarMeses(fechaISO, meses){
 // con las compras de los últimos 3 meses. Si no hay compras en ese período,
 // toma los 3 meses que terminan en la compra más reciente de esa ciudad.
 function precioPromedio(insumoId, ciudad){
-  const lista = compras.filter(c=>tipoCompra(c) === 'insumo' && c.insumoId === insumoId && c.ciudad === ciudad && (parseFloat(c.cantidad) || 0) > 0);
+  const lista = compras.filter(c=>tipoCompra(c) === 'insumo' && c.insumoId === insumoId && (c.ciudad === ciudad || c.ciudad === 'Ambas') && (parseFloat(c.cantidad) || 0) > 0);
+  const parte = c => c.ciudad === 'Ambas' ? 0.5 : 1; // compra para ambas ciudades: mitad de cantidad y valor en cada una
   if(lista.length === 0) return 0;
   const conFecha = lista.filter(c=>c.fecha).map(c=>c.fecha).sort();
   let usadas = lista;
@@ -1765,8 +1957,8 @@ function precioPromedio(insumoId, ciudad){
     }
     usadas = enVentana;
   }
-  const total = usadas.reduce((a,c)=>a + (parseFloat(c.precioTotal) || 0), 0);
-  const cant = usadas.reduce((a,c)=>a + (parseFloat(c.cantidad) || 0), 0);
+  const total = usadas.reduce((a,c)=>a + (parseFloat(c.precioTotal) || 0) * parte(c), 0);
+  const cant = usadas.reduce((a,c)=>a + (parseFloat(c.cantidad) || 0) * parte(c), 0);
   return cant > 0 ? round2(total / cant) : 0;
 }
 
@@ -2092,12 +2284,13 @@ async function repararTamanosMigracion(){
     reparandoTamanos = false;
   }
 }
-const cargaInicial = {productos:false, pedidos:false};
+const cargaInicial = {productos:false, pedidos:false, insumos:false};
 function intentarMigracion(){
   if(cargaInicial.productos && cargaInicial.pedidos){
     ejecutarMigracionProductos();
     repararTamanosMigracion();
   }
+  procesarInventarioProduccion();
 }
 
 async function loadAll(){
@@ -2134,10 +2327,13 @@ async function loadAll(){
     firebaseEscuchar('pedidos', arr=>{ pedidos = arr; }, ()=>{
       cargaInicial.pedidos = true;
       renderPedidosLista();
+      renderInsumosLista(); // lo comprometido sale de los pedidos pendientes
       intentarMigracion();
     });
     firebaseEscuchar('insumos', arr=>{ insumos = arr; }, ()=>{
+      cargaInicial.insumos = true;
       renderInsumosLista();
+      intentarMigracion();
     });
     firebaseEscuchar('movimientos', arr=>{ movimientos = arr; }, ()=>{
       renderMovimientosLista();
@@ -2180,12 +2376,14 @@ async function loadAll(){
     try{ const cr = await storageAdapter.get('zena:configReporte', true); if(cr && cr.value){ const d = JSON.parse(cr.value); configReporte = Array.isArray(d.columnas) ? d.columnas : null; } }catch(e){ console.error(e); }
     cargaInicial.productos = true;
     cargaInicial.pedidos = true;
+    cargaInicial.insumos = true;
     document.getElementById('statusLine').textContent = usandoGoogleSheets
       ? 'Google Sheets · sincronizado'
       : (usandoStorageCompartido
         ? 'Datos compartidos · sincronizados'
         : 'Modo local · datos guardados solo en este dispositivo');
     ejecutarMigracionProductos();
+    procesarInventarioProduccion();
   }catch(e){
     console.error('Error cargando datos', e);
     document.getElementById('statusLine').textContent = 'No se pudieron cargar los datos';
@@ -2308,7 +2506,69 @@ function slugTxt(s){
   return normalizarTxt(s).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 }
 function esProductoLegacy(p){ return !Array.isArray(p.variantes); }
-function claveVariante(p, v){ return p.categoria === 'caja' ? (v.sabor || '') : (v.tamano || ''); }
+// ---- Combos / Kits (ej: Caja Navidad): cada versión trae focaccias/cajas que el cliente elige + insumos extra ----
+function esCombo(p){ return !!p && p.categoria === 'combo'; }
+function esFocacciaProd(p){ return !!p && p.categoria !== 'caja' && p.categoria !== 'combo'; }
+function etiquetaCategoria(p){ return p && p.categoria === 'caja' ? 'Caja de bites (x6)' : esCombo(p) ? 'Combo / Kit' : 'Focaccia'; }
+function esItemCombo(it){ return !!it && Array.isArray(it.kitSeleccion); }
+// Una línea de combo se convierte en sus focaccias/cajas (cada una × la cantidad de combos)
+function componentesDeItem(it){
+  if(!esItemCombo(it)) return [];
+  return it.kitSeleccion.filter(x=>x && x.productoId).map(x=>{
+    const c = {productoId: x.productoId, cantidad: it.cantidad || 0, deCombo: true};
+    if(x.saborCaja !== undefined) c.saborCaja = x.saborCaja; else c.tamano = x.tamano || '';
+    return c;
+  });
+}
+function expandirItems(items){
+  const out = [];
+  (items || []).forEach(it=>{ if(esItemCombo(it)) out.push(...componentesDeItem(it)); else out.push(it); });
+  return out;
+}
+function nombreCorto(p){ return p ? ((p.nombre || '').replace(/^focaccia\s+/i, '').trim() || p.nombre) : '(eliminado)'; }
+function textoSeleccionCombo(it){
+  return (it.kitSeleccion || []).map(x=>{
+    const p = productos.find(y=>y.id === x.productoId);
+    return x.saborCaja !== undefined ? `Bites ${x.saborCaja || 'sin sabor'}` : `${nombreCorto(p)} ${abrevTamano(x.tamano || '')}`.trim();
+  }).join(', ');
+}
+// Lista de huecos (lo que el cliente elige) de una versión de combo
+function huecosCombo(v){
+  const out = [];
+  ((v && v.componentes) || []).forEach(c=>{
+    for(let k = 0; k < (parseInt(c.cantidad) || 0); k++) out.push(c.tipo === 'caja' ? {tipo: 'caja'} : {tipo: 'focaccia', tamano: c.tamano || 'Mediana'});
+  });
+  return out;
+}
+// Opciones para un hueco: focaccias con ese tamaño, o sabores de caja de bites
+function opcionesHuecoCombo(h){
+  const activos = productos.filter(p=>!p.archivado);
+  if(h.tipo === 'caja'){
+    const cajas = activos.filter(p=>p.categoria === 'caja');
+    const out = [];
+    cajas.forEach(p=>getVariantes(p).forEach(v=>{ if(v.sabor) out.push({valor: p.id + '|' + v.sabor, texto: (cajas.length > 1 ? p.nombre + ' · ' : '') + v.sabor, productoId: p.id, saborCaja: v.sabor}); }));
+    return out;
+  }
+  return activos.filter(p=>esFocacciaProd(p) && getVariantes(p).some(v=>v.tamano === h.tamano))
+    .sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es'))
+    .map(p=>({valor: p.id, texto: nombreCorto(p), productoId: p.id, tamano: h.tamano}));
+}
+// Suma recetas (por unidad) uniendo el mismo insumo
+function sumarRecetas(listas){
+  const m = {};
+  listas.forEach(({receta, factor})=>(receta || []).forEach(r=>{ m[r.insumoId] = (m[r.insumoId] || 0) + (parseFloat(r.cantidad) || 0) * (factor ?? 1); }));
+  return Object.entries(m).map(([insumoId, cantidad])=>({insumoId, cantidad: Math.round(cantidad * 10000) / 10000}));
+}
+// Receta estimada de una versión (para costos): insumos extra + promedio de las opciones de cada hueco
+function recetaPromedioCombo(v){
+  const listas = [{receta: v.receta || []}];
+  huecosCombo(v).forEach(h=>{
+    const ops = opcionesHuecoCombo(h).map(o=>recetaDeItem(o.saborCaja !== undefined ? {saborCaja: o.saborCaja} : {tamano: o.tamano}, productos.find(p=>p.id === o.productoId))).filter(r=>r && r.length);
+    ops.forEach(r=>listas.push({receta: r, factor: 1 / ops.length}));
+  });
+  return sumarRecetas(listas);
+}
+function claveVariante(p, v){ return p.categoria === 'caja' ? (v.sabor || '') : esCombo(p) ? (v.version || '') : (v.tamano || ''); }
 function getVariantes(p){
   if(!p) return [];
   if(Array.isArray(p.variantes)) return p.variantes;
@@ -2318,16 +2578,19 @@ function getVariantes(p){
 }
 function buscarVariante(p, clave){ return getVariantes(p).find(v=>claveVariante(p,v) === clave); }
 function tamanoItem(it, p){
+  if(esItemCombo(it) || esCombo(p)) return '';
   if(it.tamano) return it.tamano;
   if(p && p.categoria !== 'caja' && esProductoLegacy(p)) return p.tamano || '';
   return '';
 }
 function detalleItem(it, p){
+  if(esItemCombo(it)){ const sel = textoSeleccionCombo(it); return (it.kitVersion || '') + (sel ? ': ' + sel : ''); }
   if(p && p.categoria === 'caja') return it.saborCaja || '';
   return tamanoItem(it, p) || it.saborCaja || '';
 }
 // Cuántas "focaccias grandes" equivale un ítem: Grande = 1, Mediana = 0.5, Lata x 4 = 4, Lata x 3 = 3, cada caja de bites = 1 mediana (0.5)
 function equivGrandeItem(it, p){
+  if(esItemCombo(it)) return componentesDeItem(it).reduce((a, c)=>a + equivGrandeItem(c, productos.find(x=>x.id === c.productoId)), 0);
   if(!p) return 0;
   const cant = it.cantidad || 0;
   if(p.categoria === 'caja') return 0.5 * cant;
@@ -2335,6 +2598,16 @@ function equivGrandeItem(it, p){
   return (EQUIV_TAMANO[t] || 0) * cant;
 }
 function recetaDeItem(it, p){
+  if(esItemCombo(it)){
+    // receta de 1 combo = insumos extra de la versión + receta de cada focaccia/caja elegida
+    const v = esCombo(p) ? buscarVariante(p, it.kitVersion) : null;
+    const listas = [{receta: (v && v.receta) || []}];
+    (it.kitSeleccion || []).forEach(x=>{
+      const pc = productos.find(y=>y.id === x.productoId);
+      if(pc) listas.push({receta: recetaDeItem(x.saborCaja !== undefined ? {saborCaja: x.saborCaja} : {tamano: x.tamano}, pc)});
+    });
+    return sumarRecetas(listas);
+  }
   if(!p) return [];
   if(Array.isArray(p.variantes)){
     const clave = p.categoria === 'caja' ? it.saborCaja : it.tamano;
@@ -2603,6 +2876,11 @@ function actualizarCostoBloque(block){
     const cantidad = parseFloat(row.querySelector('.receta-cantidad').value) || 0;
     if(insumoId && cantidad > 0) receta.push({insumoId, cantidad});
   });
+  if(document.getElementById('prodCategoria').value === 'combo'){
+    const est = recetaPromedioCombo({receta, componentes: leerComponentesBloque(block)});
+    linea.innerHTML = (est.length ? '<span class="muted">Costo estimado (promedio de los sabores que puede elegir el cliente + insumos extra):</span>' : '') + textoCostoVariante(precio, est);
+    return;
+  }
   linea.innerHTML = textoCostoVariante(precio, receta);
 }
 
@@ -2616,8 +2894,9 @@ function renderCostosLista(){
   const ordenados = [...productos].filter(p=>!p.archivado).sort((a,b)=> (a.nombre||'').localeCompare(b.nombre||'', 'es'));
   box.innerHTML = ordenados.map(p=>{
     const esCaja = p.categoria === 'caja';
-    const filas = getVariantes(p).map(v=>{
-      const k = claveVariante(p, v) || 'Único';
+    const filas = getVariantes(p).map(v0=>{
+      const k = claveVariante(p, v0) || 'Único';
+      const v = esCombo(p) ? {...v0, receta: recetaPromedioCombo(v0)} : v0;
       if(!(v.receta && v.receta.length)){
         return `<tr><td>${esc(k)}</td><td>${v.precio ? fmtMoney(v.precio) : '—'}</td><td colspan="2" class="muted">Sin receta</td></tr>`;
       }
@@ -2641,10 +2920,10 @@ function renderCostosLista(){
     }).join('');
     return `
       <div class="costos-prod">
-        <strong>${esc(p.nombre)}</strong> <span class="muted">· ${esCaja ? 'Caja de bites (x6)' : 'Focaccia'}</span>
+        <strong>${esc(p.nombre)}</strong> <span class="muted">· ${etiquetaCategoria(p)}${esCombo(p) ? ' · costo estimado con el promedio de los sabores a elegir' : ''}</span>
         <div class="costos-wrap">
           <table>
-            <thead><tr><th>${esCaja ? 'Sabor' : 'Tamaño'}</th><th>Venta</th><th>Costo Barranquilla</th><th>Costo Bogotá</th></tr></thead>
+            <thead><tr><th>${esCaja ? 'Sabor' : esCombo(p) ? 'Versión' : 'Tamaño'}</th><th>Venta</th><th>Costo Barranquilla</th><th>Costo Bogotá</th></tr></thead>
             <tbody>${filas}</tbody>
           </table>
         </div>
@@ -2653,6 +2932,7 @@ function renderCostosLista(){
 }
 
 function textosCategoria(categoria){
+  if(categoria === 'combo') return {label:'Versiones del combo y precio de cada una', etiqueta:'Nombre de la versión', add:'+ Agregar versión', receta:'Insumos extra de esta versión (queso, charcutería, empaque…) que consume 1 combo'};
   return categoria === 'caja'
     ? {label:'Sabores y precio de cada sabor', etiqueta:'Sabor', add:'+ Agregar sabor', receta:'Receta de este sabor (insumos que consume 1 caja)'}
     : {label:'Tamaños y precio de cada tamaño', etiqueta:'Tamaño', add:'+ Agregar tamaño', receta:'Receta de este tamaño (insumos que consume 1 unidad)'};
@@ -2706,12 +2986,18 @@ function addVarianteBlock(datos){
       <div style="flex:1 1 140px;">
         <label class="mini v-etq-label">${t.etiqueta}</label>
         <select class="v-etiqueta"></select>
+        <input type="text" class="v-version" placeholder="Ej: Clásica" style="display:none;">
       </div>
       <div style="flex:1 1 120px;">
         <label class="mini">Precio (COP)</label>
         <input type="number" step="any" min="0" class="v-precio" placeholder="Ej: 38000">
       </div>
       <button type="button" class="btn danger small v-quitar" style="margin-bottom:0;">✕</button>
+    </div>
+    <div class="v-combo" style="display:none; margin-top:8px;">
+      <label class="mini">Contenido de 1 combo (los sabores los elige el cliente al hacer el pedido)</label>
+      <div class="v-componentes"></div>
+      <button type="button" class="btn secondary small v-add-comp">+ Agregar contenido</button>
     </div>
     <label class="mini v-receta-label" style="margin-top:8px;">${t.receta}</label>
     <div class="v-receta"></div>
@@ -2749,6 +3035,11 @@ function addVarianteBlock(datos){
     if(precio && !existente) precio.focus();
   });
   if(datos.precio !== undefined && datos.precio !== null) block.querySelector('.v-precio').value = datos.precio;
+  block.querySelector('.v-version').value = categoria === 'combo' ? (datos.etiqueta || '') : '';
+  const compBox = block.querySelector('.v-componentes');
+  (datos.componentes || (categoria === 'combo' ? [{tipo: 'focaccia', tamano: 'Mediana', cantidad: 2}] : [])).forEach(c=>addComponenteRow(compBox, c));
+  block.querySelector('.v-add-comp').addEventListener('click', ()=>addComponenteRow(compBox, {tipo: 'focaccia', tamano: 'Mediana', cantidad: 1}));
+  aplicarModoComboBloque(block, categoria);
   const recetaBox = block.querySelector('.v-receta');
   (datos.receta || []).forEach(r=> addRecetaRow(recetaBox, r.insumoId, r.cantidad));
   block.querySelector('.v-quitar').addEventListener('click', ()=>block.remove());
@@ -2764,6 +3055,39 @@ function addVarianteBlock(datos){
   actualizarCostoBloque(block);
 }
 
+function addComponenteRow(box, c){
+  c = c || {};
+  const row = document.createElement('div');
+  row.className = 'item-row comp-row';
+  const tams = [...new Set([...TAMANOS, ...(c.tamano ? [c.tamano] : [])])];
+  row.innerHTML = `
+    <div class="qty"><input type="number" min="1" step="1" class="comp-cant" value="${esc(c.cantidad ?? 1)}" title="Cantidad"></div>
+    <div style="flex:2;"><select class="comp-tipo">
+      <option value="focaccia" ${c.tipo !== 'caja' ? 'selected' : ''}>Focaccia (el cliente elige el sabor)</option>
+      <option value="caja" ${c.tipo === 'caja' ? 'selected' : ''}>Caja de bites (el cliente elige el sabor)</option>
+    </select></div>
+    <div style="flex:1;"><select class="comp-tamano">${tams.map(t=>`<option value="${esc(t)}" ${t === (c.tamano || 'Mediana') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+    <button type="button" class="btn danger small" style="margin-bottom:0;">✕</button>`;
+  const tipo = row.querySelector('.comp-tipo'), tam = row.querySelector('.comp-tamano');
+  const ver = ()=>{ tam.style.visibility = tipo.value === 'caja' ? 'hidden' : ''; };
+  tipo.addEventListener('change', ver); ver();
+  row.querySelector('button').addEventListener('click', ()=>{ const b = row.closest('.variante-block'); row.remove(); if(b) actualizarCostoBloque(b); });
+  box.appendChild(row);
+}
+function aplicarModoComboBloque(b, categoria){
+  const combo = categoria === 'combo';
+  b.querySelector('.v-etiqueta').style.display = combo ? 'none' : '';
+  b.querySelector('.v-version').style.display = combo ? '' : 'none';
+  b.querySelector('.v-combo').style.display = combo ? '' : 'none';
+  if(combo && !b.querySelector('.comp-row')) addComponenteRow(b.querySelector('.v-componentes'), {tipo: 'focaccia', tamano: 'Mediana', cantidad: 2});
+}
+function leerComponentesBloque(b){
+  return Array.from(b.querySelectorAll('.comp-row')).map(r=>{
+    const tipo = r.querySelector('.comp-tipo').value;
+    const cantidad = parseInt(r.querySelector('.comp-cant').value) || 0;
+    return tipo === 'caja' ? {tipo, cantidad} : {tipo, tamano: r.querySelector('.comp-tamano').value, cantidad};
+  }).filter(c=>c.cantidad > 0);
+}
 function refrescarCategoriaForm(){
   const categoria = document.getElementById('prodCategoria').value;
   const t = textosCategoria(categoria);
@@ -2774,6 +3098,7 @@ function refrescarCategoriaForm(){
     b.querySelector('.v-receta-label').textContent = t.receta;
     const sel = b.querySelector('.v-etiqueta');
     llenarOpcionesEtiqueta(sel, categoria, sel.value);
+    aplicarModoComboBloque(b, categoria);
   });
 }
 document.getElementById('prodCategoria').addEventListener('change', refrescarCategoriaForm);
@@ -2784,6 +3109,30 @@ function leerVariantesForm(categoria){
   const usadas = new Set();
   const noun = categoria === 'caja' ? 'sabor' : 'tamaño';
   const bloques = document.querySelectorAll('#prodVariantes .variante-block');
+  if(categoria === 'combo'){
+    const vistos = new Set();
+    for(const b of bloques){
+      const version = b.querySelector('.v-version').value.trim().replace(/\s+/g, ' ');
+      const precioTxt = b.querySelector('.v-precio').value;
+      if(!version && precioTxt === '') continue;
+      if(!version) return {error:'Ponle nombre a cada versión del combo (ej: Clásica)'};
+      if(vistos.has(normalizarTxt(version))) return {error:`La versión «${version}» está repetida`};
+      const precio = parseFloat(precioTxt);
+      if(!(precio > 0)) return {error:`Pon el precio de la versión ${version}`};
+      const componentes = leerComponentesBloque(b);
+      if(!componentes.length) return {error:`Agrega el contenido de la versión ${version} (ej: 2 focaccias medianas)`};
+      vistos.add(normalizarTxt(version));
+      const receta = [];
+      b.querySelectorAll('.v-receta .item-row').forEach(row=>{
+        const insumoId = row.querySelector('.receta-insumo').value;
+        const cantidad = parseFloat(row.querySelector('.receta-cantidad').value) || 0;
+        if(insumoId && cantidad > 0) receta.push({insumoId, cantidad});
+      });
+      out.push({version, precio, componentes, receta});
+    }
+    if(out.length === 0) return {error:'Agrega al menos una versión con su precio'};
+    return {variantes: out};
+  }
   for(const b of bloques){
     const etiqueta = b.querySelector('.v-etiqueta').value;
     const precioTxt = b.querySelector('.v-precio').value;
@@ -2845,10 +3194,10 @@ function limpiarFormProducto(){
 function cargarProductoEnFormulario(p){
   productoEditandoId = p.id;
   document.getElementById('prodNombre').value = p.nombre || '';
-  document.getElementById('prodCategoria').value = p.categoria === 'caja' ? 'caja' : 'focaccia';
+  document.getElementById('prodCategoria').value = p.categoria === 'caja' ? 'caja' : esCombo(p) ? 'combo' : 'focaccia';
   document.getElementById('prodVariantes').innerHTML = '';
   refrescarCategoriaForm();
-  getVariantes(p).forEach(v=> addVarianteBlock({etiqueta: claveVariante(p, v), precio: v.precio, receta: v.receta}));
+  getVariantes(p).forEach(v=> addVarianteBlock({etiqueta: claveVariante(p, v), precio: v.precio, receta: v.receta, componentes: v.componentes}));
   document.getElementById('btnGuardarProducto').textContent = 'Actualizar producto';
   window.scrollTo({top:0, behavior:'smooth'});
 }
@@ -2871,17 +3220,18 @@ function renderProductosLista(){
     }).join(' · ');
     const recetasTxt = vars.map(v=>{
       const k = claveVariante(p, v);
+      const cont = esCombo(p) ? `<br><span class="muted">Contenido ${esc(k)}: ${(v.componentes || []).map(c=>c.tipo === 'caja' ? `${c.cantidad} caja(s) de bites` : `${c.cantidad} focaccia(s) ${esc((c.tamano || '').toLowerCase())}`).join(' + ')} (sabor a elección)</span>` : '';
       const items = (v.receta || []).map(r=>{
         const ins = insumos.find(i=>i.id === r.insumoId);
         return ins ? `${esc(ins.nombre)} ${r.cantidad}${esc(ins.unidad)}` : null;
       }).filter(Boolean).join(', ');
-      return items ? `<br><span class="muted">Receta ${esc(k)}: ${items}</span>` : '';
+      return cont + (items ? `<br><span class="muted">${esCombo(p) ? 'Insumos extra' : 'Receta'} ${esc(k)}: ${items}</span>` : '');
     }).join('');
     return `
     <div class="ingr-block">
       <div style="display:flex; justify-content:space-between; align-items:flex-start;">
         <div>
-          <strong>${esc(p.nombre)}</strong> <span class="muted">· ${p.categoria === 'caja' ? 'Caja de bites (x6)' : 'Focaccia'}</span><br>
+          <strong>${esc(p.nombre)}</strong> <span class="muted">· ${etiquetaCategoria(p)}</span><br>
           <span class="muted">${preciosTxt}</span>
           ${recetasTxt}
         </div>
@@ -3093,11 +3443,17 @@ function renderInsumosLista(){
   }
   const soloCompras = esRolCompras();
   const ciudadesVer = soloCompras ? [sesion.ciudad] : CIUDADES;
+  const comprometido = {};
+  if(!soloCompras) CIUDADES.forEach(c=>{ comprometido[c] = comprometidoPorInsumo(c); });
   box.innerHTML = [...insumos].sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es')).map(i=>{
     const lineas = ciudadesVer.map(ciudad=>{
       const pp = soloCompras ? 0 : precioPromedio(i.id, ciudad);
-      return `<span class="muted stock-ciudad" data-ciudad="${ciudad}"><strong>${ciudad}:</strong> Stock: ${round2(stockDe(i, ciudad))} ${esc(i.unidad)} · Mínimo: ${round2(minimoDe(i, ciudad))} ${esc(i.unidad)}${soloCompras ? '' : ` · Precio prom.: ${pp ? fmtMoney(pp) : 'sin compras'}`}
-        ${esBajoStock(i, ciudad) ? '<span class="pill" style="background:var(--rust);">Bajo stock</span>' : ''}</span>`;
+      const comp = soloCompras ? 0 : ((comprometido[ciudad] || {})[i.id] || 0);
+      const disp = stockDe(i, ciudad) - comp;
+      const dispBajo = comp > 0 && (disp < 0 || (minimoDe(i, ciudad) > 0 && disp <= minimoDe(i, ciudad)));
+      const txtComp = comp > 0 ? ` · Comprometido: <span class="ins-comprometido">${round2(comp)} ${esc(i.unidad)}</span> · Disponible: <strong class="ins-disponible" ${dispBajo ? 'style="color:var(--rust);"' : ''}>${round2(disp)} ${esc(i.unidad)}</strong>` : '';
+      return `<span class="muted stock-ciudad" data-ciudad="${ciudad}"><strong>${ciudad}:</strong> Stock: ${round2(stockDe(i, ciudad))} ${esc(i.unidad)}${txtComp} · Mínimo: ${round2(minimoDe(i, ciudad))} ${esc(i.unidad)}${soloCompras ? '' : ` · Precio prom.: ${pp ? fmtMoney(pp) : 'sin compras'}`}
+        ${esBajoStock(i, ciudad) ? '<span class="pill" style="background:var(--rust);">Bajo stock</span>' : (dispBajo ? '<span class="pill" style="background:var(--rust);">Disponible bajo</span>' : '')}</span>`;
     }).join('');
     return `
     <div class="ingr-block">
@@ -3683,14 +4039,194 @@ function fillCompraInsumoSelect(){
   sel.innerHTML = '<option value="">Selecciona un insumo…</option>' +
     insumos.map(i=>`<option value="${i.id}">${esc(i.nombre)} (${esc(i.unidad)})</option>`).join('');
   sel.value = valorActual;
+  sincronizarBusquedaInsumo();
 }
+// ---- Buscador de insumo en Compras (escribe y elige; si no existe, se puede crear) ----
+function textoInsumoElegido(ins){ return ins ? `${ins.nombre}${ins.unidad ? ' (' + ins.unidad + ')' : ''}` : ''; }
+// Pone en el buscador el insumo que está seleccionado (al editar, limpiar o refrescar)
+function sincronizarBusquedaInsumo(){
+  const inp = document.getElementById('compraInsumoBusqueda');
+  if(!inp || document.activeElement === inp) return;
+  const ins = insumos.find(i=>i.id === document.getElementById('compraInsumo').value);
+  inp.value = textoInsumoElegido(ins);
+}
+function elegirInsumoCompra(id){
+  const sel = document.getElementById('compraInsumo');
+  if(![...sel.options].some(o=>o.value === id)) fillCompraInsumoSelect();
+  sel.value = id;
+  document.getElementById('compraInsumoBusqueda').value = textoInsumoElegido(insumos.find(i=>i.id === id));
+  cerrarSugerenciasInsumo();
+  document.getElementById('compraInsumoNuevo').style.display = 'none';
+}
+function cerrarSugerenciasInsumo(){
+  const l = document.getElementById('compraInsumoSugerencias');
+  l.classList.remove('show'); l.innerHTML = '';
+}
+function stockTextoCompra(ins){
+  const c = document.getElementById('compraCiudad').value;
+  const ciudades = esRolCompras() ? [sesion.ciudad] : (CIUDADES.includes(c) ? [c] : CIUDADES);
+  return ciudades.map(ci=>`Stock ${ci}: ${fmtCant(stockDe(ins, ci))}${ins.unidad ? ' ' + ins.unidad : ''}`).join(' · ');
+}
+function mostrarSugerenciasInsumo(){
+  const inp = document.getElementById('compraInsumoBusqueda');
+  const lista = document.getElementById('compraInsumoSugerencias');
+  const texto = inp.value.trim().replace(/\s+/g, ' ');
+  const q = normalizarTxt(texto);
+  const res = [...insumos].filter(i=>!q || normalizarTxt(i.nombre).includes(q))
+    .sort((a,b)=>{ const pa = normalizarTxt(a.nombre).startsWith(q) ? 0 : 1, pb = normalizarTxt(b.nombre).startsWith(q) ? 0 : 1; return pa - pb || (a.nombre||'').localeCompare(b.nombre||'','es'); })
+    .slice(0, 30);
+  const exacto = insumos.some(i=>normalizarTxt(i.nombre) === q);
+  const puedeCrear = q && !exacto && !esRolCompras();
+  let html = res.map(i=>`<div class="autocomplete-item" data-id="${esc(i.id)}">${esc(i.nombre)}${i.unidad ? ' <span class="muted">(' + esc(i.unidad) + ')</span>' : ''}<span class="sub">${esc(stockTextoCompra(i))}</span></div>`).join('');
+  if(puedeCrear) html += `<div class="autocomplete-item crear" data-crear="1">+ Crear insumo «${esc(texto)}»</div>`;
+  if(!html) html = `<div class="autocomplete-item"><span class="muted">${q ? 'Sin coincidencias' + (esRolCompras() ? ': pídele a un administrador que lo cree en Inventario' : '') : 'Aún no hay insumos'}</span></div>`;
+  lista.innerHTML = html;
+  lista.classList.add('show');
+  lista.querySelectorAll('[data-id]').forEach(it=>it.addEventListener('mousedown', e=>{ e.preventDefault(); elegirInsumoCompra(it.dataset.id); }));
+  const crear = lista.querySelector('[data-crear]');
+  if(crear) crear.addEventListener('mousedown', e=>{ e.preventDefault(); abrirCrearInsumoCompra(texto); });
+}
+function abrirCrearInsumoCompra(nombre){
+  cerrarSugerenciasInsumo();
+  const box = document.getElementById('compraInsumoNuevo');
+  const nom = nombre.charAt(0).toUpperCase() + nombre.slice(1);
+  box.dataset.nombre = nom;
+  box.querySelector('.insumo-nuevo-nombre').textContent = '«' + nom + '»';
+  document.getElementById('compraInsumoNuevoUnidad').value = '';
+  box.style.display = '';
+  document.getElementById('compraInsumoNuevoUnidad').focus();
+}
+document.getElementById('compraInsumoBusqueda').addEventListener('input', ()=>{
+  document.getElementById('compraInsumo').value = '';
+  document.getElementById('compraInsumoNuevo').style.display = 'none';
+  mostrarSugerenciasInsumo();
+});
+document.getElementById('compraInsumoBusqueda').addEventListener('focus', mostrarSugerenciasInsumo);
+document.getElementById('compraInsumoBusqueda').addEventListener('blur', ()=>{
+  setTimeout(()=>{
+    cerrarSugerenciasInsumo();
+    const inp = document.getElementById('compraInsumoBusqueda');
+    if(!document.getElementById('compraInsumo').value && inp.value.trim()){
+      // si lo escrito es exactamente un insumo, queda elegido
+      const exactos = insumos.filter(i=>normalizarTxt(i.nombre) === normalizarTxt(inp.value) || normalizarTxt(textoInsumoElegido(i)) === normalizarTxt(inp.value));
+      if(exactos.length === 1) elegirInsumoCompra(exactos[0].id);
+    }
+  }, 150);
+});
+document.getElementById('compraInsumoBusqueda').addEventListener('keydown', e=>{
+  if(e.key !== 'Enter') return;
+  e.preventDefault();
+  const primero = document.querySelector('#compraInsumoSugerencias [data-id]');
+  if(primero) elegirInsumoCompra(primero.dataset.id);
+});
+document.getElementById('btnCancelarInsumoCompra').addEventListener('click', ()=>{
+  document.getElementById('compraInsumoNuevo').style.display = 'none';
+});
+document.getElementById('btnCrearInsumoCompra').addEventListener('click', async ()=>{
+  const box = document.getElementById('compraInsumoNuevo');
+  const nombre = (box.dataset.nombre || '').trim();
+  const unidad = document.getElementById('compraInsumoNuevoUnidad').value.trim();
+  if(!nombre){ box.style.display = 'none'; return; }
+  if(!unidad){ toast('Escribe la unidad del insumo (ej: g, ml, und)'); return; }
+  const repetido = insumos.find(i=>normalizarTxt(i.nombre) === normalizarTxt(nombre));
+  if(repetido){ elegirInsumoCompra(repetido.id); toast('Ese insumo ya existe y quedó seleccionado'); return; }
+  const nuevo = {id: uid(), nombre, unidad, stockCiudad: {[claveCiudad('Barranquilla')]: 0, [claveCiudad('Bogotá')]: 0}, minimoCiudad: {[claveCiudad('Barranquilla')]: 0, [claveCiudad('Bogotá')]: 0}};
+  if(usandoFirebase && db){
+    await firebaseGuardarDoc('insumos', nuevo);
+    if(!insumos.some(i=>i.id === nuevo.id)) insumos.push(nuevo); // por si la lista aún no se ha actualizado
+  }else{
+    insumos.push(nuevo);
+    await saveInsumos();
+    renderInsumosLista();
+  }
+  fillCompraInsumoSelect();
+  elegirInsumoCompra(nuevo.id);
+  toast(`Insumo «${nombre}» creado. El mínimo de stock lo puedes poner en Inventario`);
+  document.getElementById('compraCantidad').focus();
+});
+document.getElementById('compraCiudad').addEventListener('change', ()=>{
+  if(document.getElementById('compraInsumoSugerencias').classList.contains('show')) mostrarSugerenciasInsumo();
+});
+
+// Lo que una compra de insumo le sumó al stock (ciudadStock = 'Ambas' → mitad en cada ciudad)
+function aportesStockCompra(c){
+  if(!c || tipoCompra(c) !== 'insumo' || !c.insumoId || !c.ciudadStock) return [];
+  const cant = parseFloat(c.cantidad) || 0;
+  if(!cant) return [];
+  if(c.ciudadStock === 'Ambas') return CIUDADES.map(ci=>({insumoId: c.insumoId, ciudad: ci, cantidad: cant / 2}));
+  return [{insumoId: c.insumoId, ciudad: c.ciudadStock, cantidad: cant}];
+}
+async function moverStockInsumo(insumoId, delta, ciudad, motivo){
+  const ins = insumos.find(i=>i.id === insumoId);
+  if(!ins || !delta) return;
+  const sc = {...(ins.stockCiudad || {}), [claveCiudad(ciudad)]: stockDe(ins, ciudad) + delta};
+  if(usandoFirebase && db){
+    await firebaseIncrementarStock(insumoId, delta, ciudad);
+  }else{
+    const idx = insumos.findIndex(i=>i.id === insumoId);
+    if(idx !== -1) insumos[idx] = {...insumos[idx], stockCiudad: sc};
+    await saveInsumos();
+  }
+  ins.stockCiudad = sc;
+  await registrarMovimiento(ins, delta, motivo, '', ciudad);
+}
+// Lleva el inventario de lo que sumaba la compra "antes" a lo que suma "despues" (cualquiera puede ser null)
+async function ajustarStockCompra(antes, despues, motivo){
+  const neto = {};
+  aportesStockCompra(antes).forEach(a=>{ const k = a.insumoId + '|' + a.ciudad; neto[k] = (neto[k] || 0) - a.cantidad; });
+  aportesStockCompra(despues).forEach(a=>{ const k = a.insumoId + '|' + a.ciudad; neto[k] = (neto[k] || 0) + a.cantidad; });
+  for(const k of Object.keys(neto)){
+    const delta = Math.round(neto[k] * 10000) / 10000;
+    if(!delta) continue;
+    const [insumoId, ciudad] = k.split('|');
+    await moverStockInsumo(insumoId, delta, ciudad, motivo);
+  }
+  if(!usandoFirebase || !db) renderInsumosLista();
+}
+function textoAportes(c){
+  const ins = insumos.find(i=>i.id === (c && c.insumoId));
+  return aportesStockCompra(c).map(a=>`${round2(a.cantidad)} ${ins ? ins.unidad : ''} en ${a.ciudad}`.replace('  ', ' ')).join(' y ');
+}
+let compraEditandoId = null;
+function cargarCompraEnFormulario(c){
+  compraEditandoId = c.id;
+  const inv = tipoCompra(c) === 'inversion';
+  document.getElementById('compraTipo').value = inv ? 'inversion' : 'insumo';
+  actualizarTipoCompraForm();
+  fillCompraInsumoSelect();
+  document.getElementById('compraInsumo').value = inv ? '' : (c.insumoId || '');
+  document.getElementById('compraInsumoBusqueda').value = inv ? '' : textoInsumoElegido(insumos.find(i=>i.id === c.insumoId));
+  document.getElementById('compraCantidad').value = inv ? '' : (c.cantidad ?? '');
+  document.getElementById('compraDescripcion').value = inv ? (c.descripcion || '') : '';
+  document.getElementById('compraCategoria').value = inv ? (c.categoria || 'Otro') : 'Equipos';
+  document.getElementById('compraPrecioTotal').value = c.precioTotal ?? '';
+  document.getElementById('compraProveedor').value = c.proveedor || '';
+  document.getElementById('compraCiudad').value = c.ciudad || '';
+  document.getElementById('compraFecha').value = c.fecha || '';
+  document.getElementById('compraNotas').value = c.notas || '';
+  adjuntoCompra.cargarExistente(c.facturaId);
+  cargarPagoForm('compra', c);
+  document.getElementById('compraFormTitulo').textContent = inv ? 'Editar inversión' : 'Editar compra';
+  actualizarTipoCompraForm();
+  document.getElementById('btnCancelarEdicionCompra').style.display = 'inline-block';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function terminarEdicionCompra(){
+  const estaba = !!compraEditandoId;
+  compraEditandoId = null;
+  document.getElementById('compraFormTitulo').textContent = 'Registrar compra';
+  document.getElementById('btnCancelarEdicionCompra').style.display = 'none';
+  if(estaba) document.getElementById('compraFecha').value = hoyLocal();
+  actualizarTipoCompraForm();
+}
+document.getElementById('btnCancelarEdicionCompra').addEventListener('click', ()=>{ limpiarFormCompra(); terminarEdicionCompra(); });
 
 function actualizarTipoCompraForm(){
   const esInversion = document.getElementById('compraTipo').value === 'inversion';
   document.getElementById('compraCamposInsumo').style.display = esInversion ? 'none' : '';
   document.getElementById('compraCamposInversion').style.display = esInversion ? '' : 'none';
   document.getElementById('compraPrecioLabel').textContent = esInversion ? 'Valor de la inversión (COP)' : 'Precio total pagado (COP)';
-  document.getElementById('btnGuardarCompra').textContent = esInversion ? 'Registrar inversión' : 'Registrar compra';
+  document.getElementById('btnGuardarCompra').textContent = compraEditandoId ? (esInversion ? 'Actualizar inversión' : 'Actualizar compra') : (esInversion ? 'Registrar inversión' : 'Registrar compra');
 }
 document.getElementById('compraTipo').addEventListener('change', actualizarTipoCompraForm);
 document.getElementById('comprasFiltroTipo').addEventListener('change', renderComprasLista);
@@ -3699,6 +4235,9 @@ function limpiarFormCompra(){
   adjuntoCompra.limpiar();
   resetPagoForm('compra');
   document.getElementById('compraInsumo').value = '';
+  document.getElementById('compraInsumoBusqueda').value = '';
+  document.getElementById('compraInsumoNuevo').style.display = 'none';
+  cerrarSugerenciasInsumo();
   document.getElementById('compraCantidad').value = '';
   document.getElementById('compraDescripcion').value = '';
   document.getElementById('compraCategoria').value = 'Equipos';
@@ -3717,7 +4256,9 @@ document.getElementById('btnGuardarCompra').addEventListener('click', async ()=>
   const ciudad = document.getElementById('compraCiudad').value;
   if(!ciudad){ toast('Selecciona la ciudad de la compra'); return; }
   if(!fecha){ toast('Indica la fecha de la compra'); return; }
-  if(tipo === 'insumo' && ciudad === 'Ambas'){ toast('Una compra de insumo va a una sola ciudad (el stock se suma ahí). "Ambas" es solo para inversiones y gastos.'); return; }
+  if(ciudad === 'Ambas' && esRolCompras()){ toast('Registra la compra en tu ciudad'); return; }
+  const existente = compraEditandoId ? compras.find(c=>c.id === compraEditandoId) : null;
+  if(compraEditandoId && !existente){ toast('Esa compra ya no existe'); limpiarFormCompra(); terminarEdicionCompra(); return; }
   if(adjuntoCompra.procesando){ toast('Espera, la foto de la factura se está procesando'); return; }
   const pago = leerPagoForm('compra');
   if(pago.error){ toast(pago.error); return; }
@@ -3727,9 +4268,21 @@ document.getElementById('btnGuardarCompra').addEventListener('click', async ()=>
     const categoria = document.getElementById('compraCategoria').value;
     if(!descripcion){ toast('Escribe qué compraste'); return; }
     if(precioTotal <= 0){ toast('Indica el valor de la inversión'); return; }
-    let facturaId = null;
-    try{ facturaId = (await adjuntoCompra.resolver('compra')).facturaId; }
+    let factura;
+    try{ factura = await adjuntoCompra.resolver('compra'); }
     catch(e){ console.error(e); toast('No se pudo guardar la foto de la factura; intenta de nuevo'); return; }
+    const facturaId = factura.facturaId;
+    if(existente){
+      // si antes era compra de insumo, se le resta al inventario lo que había sumado
+      const {insumoId: _i, insumoNombre: _n, cantidad: _c, precioUnitario: _p, ciudadStock: _s, ...base} = existente;
+      const actualizada = conFechaReembolso({...base, tipo:'inversion', descripcion, categoria, precioTotal, proveedor, fecha, notas, facturaId, ciudad, ...pago}, existente);
+      await guardarCompraDoc(actualizada);
+      await ajustarStockCompra(existente, actualizada, 'Edición de compra');
+      if(factura.borrar) await eliminarFacturaImagen(factura.borrar);
+      limpiarFormCompra(); terminarEdicionCompra();
+      toast('Inversión actualizada');
+      return;
+    }
     const compra = conFechaReembolso({id:uid(), tipo:'inversion', descripcion, categoria, precioTotal, proveedor, fecha, notas, facturaId, ciudad, ...pago, ...firmaCreador()}, null);
     if(usandoFirebase && db){
       await firebaseGuardarDoc('compras', compra);
@@ -3745,43 +4298,50 @@ document.getElementById('btnGuardarCompra').addEventListener('click', async ()=>
 
   const insumoId = document.getElementById('compraInsumo').value;
   const cantidad = parseFloat(document.getElementById('compraCantidad').value) || 0;
-  if(!insumoId){ toast('Selecciona un insumo'); return; }
+  if(!insumoId){ toast(document.getElementById('compraInsumoBusqueda').value.trim() ? 'Elige el insumo de la lista (o créalo)' : 'Escribe y elige el insumo'); return; }
   if(cantidad <= 0){ toast('Indica la cantidad comprada'); return; }
   if(precioTotal <= 0){ toast('Indica el precio total pagado'); return; }
 
   const insumo = insumos.find(i=>i.id === insumoId);
   if(!insumo){ toast('Ese insumo ya no existe'); return; }
 
-  let facturaId = null;
-  try{ facturaId = (await adjuntoCompra.resolver('compra')).facturaId; }
+  let factura;
+  try{ factura = await adjuntoCompra.resolver('compra'); }
   catch(e){ console.error(e); toast('No se pudo guardar la foto de la factura; intenta de nuevo'); return; }
+  const facturaId = factura.facturaId;
 
   const precioUnitario = round2(precioTotal / cantidad);
 
-  if(usandoFirebase && db){
-    await firebaseIncrementarStock(insumoId, cantidad, ciudad);
-  }else{
-    const idx = insumos.findIndex(i=>i.id === insumoId);
-    if(idx !== -1) insumos[idx] = {...insumos[idx], stockCiudad: {...(insumos[idx].stockCiudad || {}), [claveCiudad(ciudad)]: stockDe(insumos[idx], ciudad) + cantidad}};
-    await saveInsumos();
-    renderInsumosLista();
+  if(existente){
+    const {descripcion: _d, categoria: _g, ...base} = existente;
+    const actualizada = conFechaReembolso({...base, tipo:'insumo', insumoId, insumoNombre: insumo.nombre, cantidad, precioTotal, precioUnitario, proveedor, fecha, notas, facturaId, ciudad, ciudadStock: ciudad, ...pago}, existente);
+    await guardarCompraDoc(actualizada);
+    // el inventario pasa de lo que sumaba la compra antes a lo que suma ahora
+    await ajustarStockCompra(existente, actualizada, `Edición de compra${proveedor ? ' a ' + proveedor : ''}`);
+    if(factura.borrar) await eliminarFacturaImagen(factura.borrar);
+    limpiarFormCompra(); terminarEdicionCompra();
+    toast('Compra actualizada y stock ajustado');
+    return;
   }
 
-  // ciudadStock = ciudad a la que se le sumó el stock (sirve para moverlo si luego se corrige la ciudad)
+  // ciudadStock = ciudad a la que se le sumó el stock ('Ambas' = mitad en cada ciudad)
   const compra = conFechaReembolso({id:uid(), tipo:'insumo', insumoId, insumoNombre: insumo.nombre, cantidad, precioTotal, precioUnitario, proveedor, fecha, notas, facturaId, ciudad, ciudadStock: ciudad, ...pago, ...firmaCreador()}, null);
+  await guardarCompraDoc(compra);
+  await ajustarStockCompra(null, compra, `Compra${proveedor ? ' a ' + proveedor : ''}`);
+
+  limpiarFormCompra();
+  toast(ciudad === 'Ambas' ? `Compra registrada: ${textoAportes(compra)}` : 'Compra registrada y stock actualizado');
+});
+async function guardarCompraDoc(c){
   if(usandoFirebase && db){
-    await firebaseGuardarDoc('compras', compra);
+    await firebaseGuardarDoc('compras', c);
   }else{
-    compras.push(compra);
+    const idx = compras.findIndex(x=>x.id === c.id);
+    if(idx !== -1) compras[idx] = c; else compras.push(c);
     await saveCompras();
     renderComprasLista();
   }
-
-  await registrarMovimiento(insumo, cantidad, `Compra${proveedor ? ' a ' + proveedor : ''}`, '', ciudad);
-
-  limpiarFormCompra();
-  toast('Compra registrada y stock actualizado');
-});
+}
 
 function renderComprasLista(){
   renderCuentasSocios();
@@ -3820,7 +4380,7 @@ function renderComprasLista(){
             <td>${fmtDate(c.fecha)}</td>
             <td><select class="inl-select inl-ciudad" data-id="${c.id}" style="min-width:110px;">
               <option value="" ${c.ciudad ? '' : 'selected'} ${c.ciudadStock ? 'disabled' : ''}>Sin ciudad</option>
-              ${(inv ? [...CIUDADES, 'Ambas'] : CIUDADES).map(ci=>`<option value="${ci}" ${c.ciudad === ci ? 'selected' : ''}>${ci === 'Ambas' ? 'Ambas (50/50)' : ci}</option>`).join('')}
+              ${[...CIUDADES, 'Ambas'].map(ci=>`<option value="${ci}" ${c.ciudad === ci ? 'selected' : ''}>${ci === 'Ambas' ? 'Ambas (50/50)' : ci}</option>`).join('')}
             </select></td>
             <td><span class="pill ${inv ? '' : 'b2c'}">${inv ? 'Inversión' : 'Insumo'}</span></td>
             <td>${inv ? `${esc(c.descripcion)}<br><span class="muted">${esc(c.categoria || '')}</span>` : esc(c.insumoNombre)}</td>
@@ -3830,7 +4390,7 @@ function renderComprasLista(){
             <td>${inv ? '—' : fmtMoney(c.precioUnitario)}</td>
             <td>${esc(c.proveedor) || '—'}</td>
             <td>${c.facturaId ? `<button class="btn secondary small" data-factura="${c.id}">Ver</button>` : '—'}</td>
-            <td><button class="btn danger small" data-del="${c.id}">Eliminar</button></td>
+            <td style="white-space:nowrap;"><button class="btn secondary small" data-edit-compra="${c.id}">Editar</button> <button class="btn danger small" data-del="${c.id}">Eliminar</button></td>
           </tr>`;
         }).join('')}
       </tbody>
@@ -3839,8 +4399,9 @@ function renderComprasLista(){
   `;
   box.querySelectorAll('[data-del]').forEach(b=>{
     b.addEventListener('click', async ()=>{
-      if(!confirm('¿Eliminar este registro de compra? (esto NO revierte el stock)')) return;
       const compraBorrada = compras.find(c=>c.id === b.dataset.del);
+      const resta = textoAportes(compraBorrada);
+      if(!confirm(resta ? `¿Eliminar esta compra? Se restará del inventario lo que sumó: ${resta}.` : '¿Eliminar este registro de compra?')) return;
       if(usandoFirebase && db){
         await firebaseEliminarDoc('compras', b.dataset.del);
       }else{
@@ -3848,14 +4409,21 @@ function renderComprasLista(){
         await saveCompras();
         renderComprasLista();
       }
+      if(compraBorrada) await ajustarStockCompra(compraBorrada, null, 'Compra eliminada');
+      if(compraEditandoId === b.dataset.del){ limpiarFormCompra(); terminarEdicionCompra(); }
       if(compraBorrada && compraBorrada.facturaId) await eliminarFacturaImagen(compraBorrada.facturaId);
+      if(resta) toast('Compra eliminada y stock ajustado');
     });
   });
   if(esRolCompras()){
     // solo puede agregar: sin eliminar ni cambiar registros
-    box.querySelectorAll('[data-del]').forEach(b=>b.remove());
+    box.querySelectorAll('[data-del], [data-edit-compra]').forEach(b=>b.remove());
     box.querySelectorAll('select.inl-select').forEach(sel=>{ sel.disabled = true; });
   }
+  box.querySelectorAll('[data-edit-compra]').forEach(b=>b.addEventListener('click', ()=>{
+    const c = compras.find(x=>x.id === b.dataset.editCompra);
+    if(c) cargarCompraEnFormulario(c);
+  }));
   conectarEdicionPagoEnLista(box, 'compras');
   box.querySelectorAll('.inl-ciudad').forEach(sel=>{
     sel.addEventListener('change', ()=>cambiarCiudadCompra(sel.dataset.id, sel.value));
@@ -3879,34 +4447,10 @@ async function cambiarCiudadCompra(id, nuevaCiudad){
   const actualizada = {...c, ciudad: nuevaCiudad};
   const moverStock = tipoCompra(c) === 'insumo' && c.ciudadStock && nuevaCiudad && c.ciudadStock !== nuevaCiudad && (parseFloat(c.cantidad) || 0) > 0;
   if(moverStock) actualizada.ciudadStock = nuevaCiudad;
-  if(usandoFirebase && db){
-    await firebaseGuardarDoc('compras', actualizada);
-  }else{
-    const idx = compras.findIndex(x=>x.id === id);
-    if(idx !== -1) compras[idx] = actualizada;
-    await saveCompras();
-  }
-  if(moverStock){
-    const ins = insumos.find(i=>i.id === c.insumoId);
-    const cant = parseFloat(c.cantidad) || 0;
-    if(ins){
-      if(usandoFirebase && db){
-        await firebaseIncrementarStock(ins.id, -cant, c.ciudadStock);
-        await firebaseIncrementarStock(ins.id, cant, nuevaCiudad);
-      }else{
-        const idx = insumos.findIndex(i=>i.id === ins.id);
-        const sc = {...(ins.stockCiudad || {})};
-        sc[claveCiudad(c.ciudadStock)] = stockDe(ins, c.ciudadStock) - cant;
-        sc[claveCiudad(nuevaCiudad)] = stockDe(ins, nuevaCiudad) + cant;
-        if(idx !== -1) insumos[idx] = {...ins, stockCiudad: sc};
-        await saveInsumos();
-      }
-      await registrarMovimiento(ins, -cant, 'Cambio de ciudad de una compra', '', c.ciudadStock);
-      await registrarMovimiento(ins, cant, 'Cambio de ciudad de una compra', '', nuevaCiudad);
-    }
-  }
+  await guardarCompraDoc(actualizada);
+  if(moverStock) await ajustarStockCompra(c, actualizada, 'Cambio de ciudad de una compra');
   if(!usandoFirebase || !db){ renderComprasLista(); renderInsumosLista(); }
-  toast(moverStock ? `Ciudad actualizada y stock pasado a ${nuevaCiudad}` : 'Ciudad de la compra actualizada');
+  toast(moverStock ? `Ciudad actualizada y stock pasado a ${nuevaCiudad === 'Ambas' ? 'ambas ciudades (50/50)' : nuevaCiudad}` : 'Ciudad de la compra actualizada');
 }
 document.getElementById('comprasFiltroCiudad').addEventListener('change', renderComprasLista);
 
@@ -4131,7 +4675,7 @@ const REPORTE_SUGERIDO = [
 ];
 function columnasSugeridas(){
   const usados = new Set();
-  const focaccias = productos.filter(p=>p.categoria !== 'caja' && !p.archivado);
+  const focaccias = productos.filter(p=>esFocacciaProd(p) && !p.archivado);
   return REPORTE_SUGERIDO.map(([etiqueta, clave, tamanos])=>{
     const p = focaccias.find(x=>!usados.has(x.id) && normalizarTxt(x.nombre).includes(clave));
     if(p) usados.add(p.id);
@@ -4169,7 +4713,7 @@ function renderConfigReporte(){
   const box = document.getElementById('cfgSabores');
   if(!box) return;
   if(!cfgBorrador) cfgBorrador = columnasReporte().map(c=>({...c, tamanos: [...c.tamanos]}));
-  const focaccias = [...productos].filter(p=>p.categoria !== 'caja').sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es'));
+  const focaccias = [...productos].filter(p=>esFocacciaProd(p)).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es'));
   box.innerHTML = cfgBorrador.map((c, i)=>{
     const libres = tamanosDeProducto(c.productoId).filter(t=>!c.tamanos.includes(t));
     return `
@@ -4249,7 +4793,7 @@ document.getElementById('configReporteBox').addEventListener('toggle', e=>{
 // (precio $0 para que lo ajustes en Productos). La marca latasAgregadas evita volver a crearlos.
 async function asegurarLatasTradicional(){
   if(esRolCompras()) return;
-  const p = productos.find(x=>x.categoria !== 'caja' && !x.archivado && Array.isArray(x.variantes) && normalizarTxt(x.nombre).includes('tradicional'));
+  const p = productos.find(x=>esFocacciaProd(x) && !x.archivado && Array.isArray(x.variantes) && normalizarTxt(x.nombre).includes('tradicional'));
   if(!p || p.latasAgregadas) return;
   const tiene = t => p.variantes.some(v=>v.tamano === t);
   const nuevas = ['Lata x 4', 'Lata x 3'].filter(t=>!tiene(t)).map(t=>({tamano: t, precio: 0, receta: []}));
@@ -4324,19 +4868,21 @@ function dbGet(M, F, opc = {}){
 function dbSabor(it){
   const p = it.prod;
   if(!p) return 'Producto eliminado';
+  if(esCombo(p)) return p.nombre || 'Combo';
   if(p.categoria === 'caja') return it.raw.saborCaja || 'Caja sin sabor';
   return (p.nombre || '').replace(/^focaccia\s+/i, '').trim() || p.nombre || '—';
 }
 function dbTam(it){
   const p = it.prod;
-  if(!p) return 'Otro';
+  if(!p) return esItemCombo(it.raw) ? 'Combo' : 'Otro';
+  if(esCombo(p) || esItemCombo(it.raw)) return 'Combo';
   if(p.categoria === 'caja') return 'Caja bite';
   return tamanoItem(it.raw, p) || 'Otro';
 }
 function dbNombreItem(it){
   const p = it.prod;
   if(!p) return '(producto eliminado)';
-  const det = detalleItem(it.raw, p);
+  const det = esCombo(p) ? (it.raw.kitVersion || '') : detalleItem(it.raw, p);
   return p.nombre + (det ? ' · ' + det : '');
 }
 // Costo de receta de una unidad en la ciudad del pedido (null si no tiene receta)
@@ -4534,11 +5080,12 @@ DBV.productos = (M, F) => {
   const pa = {}; o.forEach(x => { const ss = [...new Set(x.it.map(dbSabor))].sort(); for(let a = 0; a < ss.length; a++) for(let b = a + 1; b < ss.length; b++){ const k = ss[a] + ' + ' + ss[b]; pa[k] = (pa[k] || 0) + 1; } });
   const pas = Object.entries(pa).sort((a, b) => b[1] - a[1]).slice(0, 6);
   // columnas: todos los tamaños vendidos (en el orden de la lista de tamaños) + Caja bite
-  const tamCols = [...new Set(L.map(x => x.t))].filter(t => t !== 'Caja bite').sort((a, b) => { const ia = TAMANOS.indexOf(a), ib = TAMANOS.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+  const tamCols = [...new Set(L.map(x => x.t))].filter(t => t !== 'Caja bite' && t !== 'Combo').sort((a, b) => { const ia = TAMANOS.indexOf(a), ib = TAMANOS.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
   if(L.some(x => x.t === 'Caja bite')) tamCols.push('Caja bite');
+  if(L.some(x => x.t === 'Combo')) tamCols.push('Combo');
   const filas = sk.map(x => { const g = L.filter(y => y.s === x), c = t => dbSum(g.filter(y => y.t === t), 'q'); return [esc(x), ...tamCols.map(c), bs[x].q, dbPc(U ? bs[x].q / U : NaN), dbFmt(bs[x].r), dbPc(R ? bs[x].r / R : NaN), bs[x].o]; });
   filas.push(['TOTAL', ...tamCols.map(t => (bt[t] || {q: 0}).q), U, '100%', dbFmt(R), '100%', o.length]);
-  const foc = dbSum(L.filter(x => x.t !== 'Caja bite'), 'q');
+  const foc = dbSum(L.filter(x => x.t !== 'Caja bite' && x.t !== 'Combo'), 'q');
   return [dbHead('Productos', 'Unidades vendidas por sabor, tamaño y producto') +
     `<div class="db-grid db-k">${dbKpi('Unidades vendidas', dbNum(U), dbNum(U / (o.length || 1)) + ' por pedido', 'pos')}${dbKpi('Ingresos por producto', dbFmt(R), 'sin domicilios')}${dbKpi('Sabor estrella', esc(sk[0] || '–'), ((bs[sk[0]] || {}).q || 0) + ' unidades')}${dbKpi('Focaccias vs cajas', dbPc(U ? foc / U : NaN), 'de las unidades son focaccias')}${dbKpi('Descuentos otorgados', dbFmt(desc), dbPc(lista ? desc / lista : NaN) + ' del precio de lista', desc > 0 ? 'neg' : '')}</div>
     <div class="db-grid db-g2">${dbCard('Unidades por sabor', dbCv('dbA'))}${dbCard('Ingresos por sabor', dbCv('dbB'))}${dbCard('Mezcla por tamaño (unidades)', dbCv('dbC'))}${dbCard('Unidades por ' + dbPer(F) + ' y sabor', dbCv('dbD'))}</div>` +
@@ -4927,8 +5474,10 @@ function addItemRow(opts){
       <div class="item-col precio"><label class="mini">Valor unit.</label><input type="number" step="any" min="0" class="item-precio" placeholder="Valor unit."></div>
       <button type="button" class="btn danger small item-quitar" style="margin-bottom:0;">✕</button>
     </div>
+    <div class="item-combo" style="display:none;"></div>
     <div class="muted item-base" style="font-size:12px;"></div>
   `;
+  const comboBox = row.querySelector('.item-combo');
   const inBusq = row.querySelector('.item-prod-busqueda');
   const hidProd = row.querySelector('.item-producto');
   const lista = row.querySelector('.item-prod-sugerencias');
@@ -4948,11 +5497,36 @@ function addItemRow(opts){
     const d = Math.min(100, Math.max(0, parseFloat(inDesc.value) || 0));
     inPrecio.value = base > 0 ? Math.round(base * (1 - d / 100)) : '';
   }
+  // Combo: una lista por cada focaccia/caja que trae, para elegir el sabor
+  function poblarCombo(prod, seleccion){
+    const v = esCombo(prod) ? buscarVariante(prod, selVar.value) : null;
+    if(!v){ comboBox.innerHTML = ''; comboBox.style.display = 'none'; return; }
+    const huecos = huecosCombo(v);
+    comboBox.innerHTML = `<label class="mini">Sabores de cada combo (si cada combo lleva sabores distintos, agrégalos en líneas separadas)</label>
+      <div class="combo-huecos">${huecos.map((h, i)=>{
+        const ops = opcionesHuecoCombo(h);
+        const titulo = h.tipo === 'caja' ? 'Caja de bites' : `Focaccia ${h.tamano.toLowerCase()}`;
+        return `<div class="item-col"><label class="mini">${i + 1}. ${esc(titulo)}</label><select class="combo-hueco" data-tipo="${h.tipo}" data-tamano="${esc(h.tamano || '')}">
+          <option value="">Elige el sabor…</option>${ops.map(o=>`<option value="${esc(o.valor)}">${esc(o.texto)}</option>`).join('')}</select></div>`;
+      }).join('')}</div>`;
+    comboBox.style.display = '';
+    const sels = comboBox.querySelectorAll('.combo-hueco');
+    (seleccion || []).forEach((x, i)=>{
+      const s = sels[i];
+      if(!s || !x) return;
+      const val = x.saborCaja !== undefined ? x.productoId + '|' + x.saborCaja : x.productoId;
+      if(!Array.from(s.options).some(o=>o.value === val)){
+        const p = productos.find(y=>y.id === x.productoId);
+        s.insertAdjacentHTML('beforeend', `<option value="${esc(val)}">${esc(x.saborCaja !== undefined ? x.saborCaja : nombreCorto(p))}</option>`);
+      }
+      s.value = val;
+    });
+  }
   function poblarVariantes(prod, seleccionada){
     const esCaja = !!prod && prod.categoria === 'caja';
-    varLabel.textContent = esCaja ? 'Sabor' : 'Tamaño';
+    varLabel.textContent = esCaja ? 'Sabor' : esCombo(prod) ? 'Versión' : 'Tamaño';
     const vars = getVariantes(prod);
-    const placeholder = prod ? ('Selecciona ' + (esCaja ? 'el sabor' : 'el tamaño') + '…') : 'Primero elige el producto';
+    const placeholder = prod ? ('Selecciona ' + (esCaja ? 'el sabor' : esCombo(prod) ? 'la versión' : 'el tamaño') + '…') : 'Primero elige el producto';
     selVar.innerHTML = `<option value="">${placeholder}</option>` + vars.map(v=>{
       const k = claveVariante(prod, v);
       return `<option value="${esc(k)}">${esc(k || 'Único')} — ${v.precio ? fmtMoney(v.precio) : 'sin precio'}</option>`;
@@ -4966,6 +5540,7 @@ function addItemRow(opts){
       setBase(v ? (v.precio || 0) : 0);
       recomputarPrecio();
     }
+    poblarCombo(prod, null);
     recalcTotales();
   }
   function cerrarLista(){ lista.classList.remove('show'); lista.innerHTML = ''; }
@@ -4990,7 +5565,7 @@ function addItemRow(opts){
     }
     lista.innerHTML = res.map(p=>{
       const opciones = getVariantes(p).map(v=>claveVariante(p, v)).filter(Boolean).map(esc).join(' / ');
-      return `<div class="autocomplete-item" data-id="${p.id}">${esc(p.nombre)}<span class="sub">${p.categoria === 'caja' ? 'Caja de bites' : 'Focaccia'}${opciones ? ' · ' + opciones : ''}</span></div>`;
+      return `<div class="autocomplete-item" data-id="${p.id}">${esc(p.nombre)}<span class="sub">${p.categoria === 'caja' ? 'Caja de bites' : esCombo(p) ? 'Combo / Kit' : 'Focaccia'}${opciones ? ' · ' + opciones : ''}</span></div>`;
     }).join('');
     lista.querySelectorAll('.autocomplete-item[data-id]').forEach(it=>{
       it.addEventListener('mousedown', (e)=>{
@@ -5006,6 +5581,7 @@ function addItemRow(opts){
     if(hidProd.value){
       hidProd.value = '';
       poblarVariantes(null, '');
+      poblarCombo(null, null);
       setBase(0);
       inPrecio.value = '';
       recalcTotales();
@@ -5044,6 +5620,16 @@ function addItemRow(opts){
     if(prod){
       inBusq.value = prod.nombre;
       poblarVariantes(prod, opts.variante || '');
+      if(esCombo(prod) && opts.variante && !buscarVariante(prod, opts.variante)){
+        // versión que ya no existe: se conserva para no perder el pedido
+        selVar.insertAdjacentHTML('beforeend', `<option value="${esc(opts.variante)}">${esc(opts.variante)} (ya no está en el producto)</option>`);
+        selVar.value = opts.variante;
+      }
+      if(esCombo(prod)){
+        const v = buscarVariante(prod, opts.variante);
+        if(v) poblarCombo(prod, opts.kitSeleccion);
+        else if(opts.kitSeleccion){ row.dataset.kitGuardado = JSON.stringify(opts.kitSeleccion); comboBox.innerHTML = `<div class="muted">Contenido: ${esc(textoSeleccionCombo({kitSeleccion: opts.kitSeleccion}))}</div>`; comboBox.style.display = ''; }
+      }
     }else{
       inBusq.value = '(producto eliminado)';
       selVar.innerHTML = `<option value="${esc(opts.variante || '')}">${esc(opts.variante || '—')}</option>`;
@@ -5084,6 +5670,16 @@ function getPedidoItemsActuales(){
     const precioInput = row.querySelector('.item-precio').value;
     const precioUnitario = precioInput !== '' ? (parseFloat(precioInput) || 0) : Math.round(precioBase * (1 - descuento / 100));
     const item = {productoId, cantidad, precioBase, descuento, precioUnitario};
+    const huecos = row.querySelectorAll('.combo-hueco');
+    if(esCombo(prod) || huecos.length || row.dataset.kitGuardado){
+      item.kitVersion = variante;
+      item.kitSeleccion = huecos.length ? Array.from(huecos).map(s=>{
+        const [pid, sabor] = s.value.split('|');
+        return s.dataset.tipo === 'caja' ? {productoId: pid || '', saborCaja: sabor || ''} : {productoId: pid || '', tamano: s.dataset.tamano};
+      }) : JSON.parse(row.dataset.kitGuardado || '[]');
+      items.push(item);
+      return;
+    }
     const esCaja = prod ? prod.categoria === 'caja' : SABORES_CAJA.includes(variante);
     if(esCaja) item.saborCaja = variante; else item.tamano = variante;
     items.push(item);
@@ -5101,7 +5697,11 @@ function validarItemsPedido(){
     if(pid && !row.querySelector('.item-variante').value){
       const prod = productos.find(p=>p.id === pid);
       const esCaja = prod && prod.categoria === 'caja';
-      return `Selecciona ${esCaja ? 'el sabor' : 'el tamaño'} de ${prod ? prod.nombre : 'un producto'}`;
+      return `Selecciona ${esCaja ? 'el sabor' : esCombo(prod) ? 'la versión' : 'el tamaño'} de ${prod ? prod.nombre : 'un producto'}`;
+    }
+    if(pid && Array.from(row.querySelectorAll('.combo-hueco')).some(s=>!s.value)){
+      const prod = productos.find(p=>p.id === pid);
+      return `Elige todos los sabores de ${prod ? prod.nombre : 'el combo'}`;
     }
     if(pid){
       // un producto a $0 solo se permite si es un regalo (100% de descuento)
@@ -5180,8 +5780,8 @@ function cargarPedidoEnFormulario(ped){
   document.getElementById('pedItems').innerHTML = '';
   ped.items.forEach(it=>{
     const prod = productos.find(p=>p.id === it.productoId);
-    const variante = (prod && prod.categoria === 'caja') ? (it.saborCaja || '') : (it.tamano || tamanoItem(it, prod) || it.saborCaja || '');
-    addItemRow({productoId: it.productoId, cantidad: it.cantidad, variante, descuento: it.descuento || 0, precioBase: it.precioBase, precioUnitario: it.precioUnitario});
+    const variante = esItemCombo(it) ? (it.kitVersion || '') : (prod && prod.categoria === 'caja') ? (it.saborCaja || '') : (it.tamano || tamanoItem(it, prod) || it.saborCaja || '');
+    addItemRow({productoId: it.productoId, cantidad: it.cantidad, variante, descuento: it.descuento || 0, precioBase: it.precioBase, precioUnitario: it.precioUnitario, kitSeleccion: it.kitSeleccion});
   });
 
   document.getElementById('btnGuardarPedido').textContent = 'Actualizar pedido';
@@ -5193,7 +5793,24 @@ function cargarPedidoEnFormulario(ped){
 
 document.getElementById('btnCancelarEdicionPedido').addEventListener('click', limpiarFormPedido);
 
+// Evita pedidos dobles: mientras se guarda, el botón queda bloqueado y sale el aviso "Guardando pedido…"
+let guardandoPedido = false;
 document.getElementById('btnGuardarPedido').addEventListener('click', async ()=>{
+  if(guardandoPedido) return;
+  guardandoPedido = true;
+  const btn = document.getElementById('btnGuardarPedido');
+  btn.disabled = true;
+  try{
+    await conAvisoGuardando('Guardando pedido…', guardarPedidoForm);
+  }catch(e){
+    console.error('Error guardando el pedido', e);
+    toast('No se pudo terminar de guardar. Revisa en Pedidos si quedó antes de volver a ingresarlo.');
+  }finally{
+    btn.disabled = false;
+    guardandoPedido = false;
+  }
+});
+async function guardarPedidoForm(){
   const clienteId = document.getElementById('pedClienteId').value;
   const direccion = document.getElementById('pedDireccion').value.trim();
   const ciudad = document.getElementById('pedCiudad').value;
@@ -5216,10 +5833,18 @@ document.getElementById('btnGuardarPedido').addEventListener('click', async ()=>
   if(items.length === 0){ toast('Agrega al menos un producto al pedido'); return; }
 
   const {valorProductos, costoDomicilio, total} = recalcTotales();
+  // El inventario se descuenta el día de producción: si es hoy o ya pasó, de una vez
+  const descontarYa = !fechaProduccion || fechaProduccion <= hoyLocal();
+  const estadoInventario = ped => {
+    if(descontarYa){ delete ped.inventarioPendiente; ped.consumoCiudad = ciudadValida(ped.ciudad); }
+    else { delete ped.consumoCiudad; delete ped.inventarioDescontadoEl; ped.inventarioPendiente = true; }
+    return ped;
+  };
+  const textoInventario = descontarYa ? '' : ` · el inventario se descuenta el ${fmtDate(fechaProduccion)}`;
 
   if(pedidoEditandoId){
     const existente = pedidos.find(p=>p.id === pedidoEditandoId);
-    const pedidoActualizado = {...existente, id: pedidoEditandoId, clienteId, direccion, ciudad, fechaPedido, fechaProduccion, fechaEntrega, notas, items, tieneDomicilio, costoDomicilio, valorProductos, total, pagado, consumoCiudad: ciudadValida(ciudad), metodoPago: metodoForm !== null ? metodoForm : (existente.metodoPago || '')};
+    const pedidoActualizado = estadoInventario({...existente, id: pedidoEditandoId, clienteId, direccion, ciudad, fechaPedido, fechaProduccion, fechaEntrega, notas, items, tieneDomicilio, costoDomicilio, valorProductos, total, pagado, metodoPago: metodoForm !== null ? metodoForm : (existente.metodoPago || '')});
     if(usandoFirebase && db){
       await firebaseGuardarDoc('pedidos', pedidoActualizado);
     }else{
@@ -5232,23 +5857,27 @@ document.getElementById('btnGuardarPedido').addEventListener('click', async ()=>
     if(existente.consumoCiudad){
       await aplicarConsumoReceta(existente.items || [], +1, 'Ajuste por edición de pedido', pedidoEditandoId, existente.consumoCiudad);
     }
-    const bajo = await aplicarConsumoReceta(items, -1, 'Ajuste por edición de pedido', pedidoEditandoId, ciudad);
+    if(descontarYa) await aplicarConsumoReceta(items, -1, 'Ajuste por edición de pedido', pedidoEditandoId, ciudad);
+    const avisos = avisoStockProyectado(items, ciudad, fechaProduccion, pedidoEditandoId, !descontarYa);
     limpiarFormPedido();
-    toast(textoGuardadoConStock('Pedido actualizado', bajo));
+    mostrarAvisoStockPedido(avisos);
+    toast('Pedido actualizado' + textoInventario + (avisos.length ? ' · ⚠️ revisa el aviso de bajo stock' : ''));
     return;
   }
 
-  const nuevoPedido = {id:uid(), clienteId, direccion, ciudad, fechaPedido, fechaProduccion, fechaEntrega, notas, items, tieneDomicilio, costoDomicilio, valorProductos, total, pagado, metodoPago: metodoForm || '', consumoCiudad: ciudadValida(ciudad)};
+  const nuevoPedido = estadoInventario({id:uid(), clienteId, direccion, ciudad, fechaPedido, fechaProduccion, fechaEntrega, notas, items, tieneDomicilio, costoDomicilio, valorProductos, total, pagado, metodoPago: metodoForm || ''});
   if(usandoFirebase && db){
     await firebaseGuardarDoc('pedidos', nuevoPedido);
   }else{
     pedidos.push(nuevoPedido);
     await savePedidos();
   }
-  const bajo = await aplicarConsumoReceta(items, -1, 'Venta - pedido nuevo', nuevoPedido.id, ciudad);
+  if(descontarYa) await aplicarConsumoReceta(items, -1, 'Venta - pedido nuevo', nuevoPedido.id, ciudad);
+  const avisos = avisoStockProyectado(items, ciudad, fechaProduccion, nuevoPedido.id, !descontarYa);
   limpiarFormPedido();
-  toast(textoGuardadoConStock('Pedido guardado', bajo));
-});
+  mostrarAvisoStockPedido(avisos);
+  toast('Pedido guardado' + textoInventario + (avisos.length ? ' · ⚠️ revisa el aviso de bajo stock' : ''));
+}
 
 function construirMensaje({cliente, direccion, ciudad, items, costoDomicilio, total, fechaEntrega, notas}){
   const listaProductos = items.map(it=>{
@@ -5381,7 +6010,7 @@ function renderPedidosLista(){
       const cliFiltro = clientes.find(c=>c.id === ped.clienteId);
       if(!cliFiltro || !normalizarTxt(cliFiltro.nombre).includes(fCliente)) return false;
     }
-    if(fProducto && !ped.items.some(it=>it.productoId === fProducto)) return false;
+    if(fProducto && !ped.items.some(it=>it.productoId === fProducto) && !expandirItems(ped.items).some(it=>it.productoId === fProducto)) return false;
     if(fCiudad && ped.ciudad !== fCiudad) return false;
     if(fPagado && (ped.pagado || 'No pagado') !== fPagado) return false;
     return true;
@@ -5541,6 +6170,7 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
   const cols = columnasReporte();
   const enConfig = (prodId, tam) => cols.some(c => c.productoId === prodId && c.tamanos.includes(tam));
   const faltantes = {}; // productos/tamaños vendidos ese día que no tienen columna
+  const combosDelDia = new Set();
 
   const filasDatos = delDia.map(ped=>{
     const cli = clientes.find(c=>c.id===ped.clienteId);
@@ -5548,17 +6178,17 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
     cols.forEach(col=>{
       col.tamanos.forEach(tam=>{
         let total = 0;
-        (ped.items || []).forEach(it=>{
+        expandirItems(ped.items).forEach(it=>{
           const prod = productos.find(p=>p.id===it.productoId);
-          if(!prod || prod.categoria === 'caja' || prod.id !== col.productoId || tamanoItem(it, prod) !== tam) return;
+          if(!prod || !esFocacciaProd(prod) || prod.id !== col.productoId || tamanoItem(it, prod) !== tam) return;
           total += it.cantidad;
         });
         cantidades.push(total);
       });
     });
-    (ped.items || []).forEach(it=>{
+    expandirItems(ped.items).forEach(it=>{
       const prod = productos.find(p=>p.id===it.productoId);
-      if(!prod || prod.categoria === 'caja') return;
+      if(!prod || !esFocacciaProd(prod)) return;
       const tam = tamanoItem(it, prod) || 'Sin tamaño';
       if(enConfig(prod.id, tam)) return;
       const k = prod.id + '|' + tam;
@@ -5568,7 +6198,7 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
 
     let cajaUnidades = 0;
     const cajaSaboresList = [];
-    (ped.items || []).forEach(it=>{
+    expandirItems(ped.items).forEach(it=>{
       const prod = productos.find(p=>p.id===it.productoId);
       if(!prod || prod.categoria !== 'caja') return;
       cajaUnidades += it.cantidad;
@@ -5576,11 +6206,23 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
       cajaSaboresList.push(`${it.cantidad}× ${saborCajaTxt}`);
     });
 
+    // Combos: cuántos lleva y qué sabores (sus focaccias/cajas ya se sumaron arriba)
+    let comboUnidades = 0;
+    const comboDetalle = [];
+    (ped.items || []).filter(esItemCombo).forEach(it=>{
+      const prod = productos.find(p=>p.id===it.productoId);
+      comboUnidades += it.cantidad || 0;
+      if(prod) combosDelDia.add(prod.nombre);
+      comboDetalle.push(`${it.cantidad}× ${prod ? prod.nombre : 'Combo'}${it.kitVersion ? ' ' + it.kitVersion : ''}: ${textoSeleccionCombo(it)}`);
+    });
+
     return {
       nombre: cli ? cli.nombre : '(cliente eliminado)',
       cantidades,
       cajaUnidades,
       cajaSabores: cajaSaboresList.join(', '),
+      comboUnidades,
+      comboDetalle: comboDetalle.join(' · '),
       direccion: `${ped.direccion || (cli ? cli.direccion : '') || ''}${ped.ciudad ? ' — ' + ped.ciudad : ''}`,
       entrega: fmtDate(ped.fechaEntrega),
       telefono: cli ? (cli.telefono||'') : '',
@@ -5591,11 +6233,16 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
 
   const nCeldas = cols.reduce((a,c)=>a + c.tamanos.length, 0);
   const totales = Array(nCeldas).fill(0);
-  let totalCaja = 0;
+  let totalCaja = 0, totalCombo = 0;
   filasDatos.forEach(fila=>{
     fila.cantidades.forEach((v, i)=>{ totales[i] += v; });
     totalCaja += fila.cajaUnidades;
+    totalCombo += fila.comboUnidades;
   });
+  // la columna de combos sale solo si ese día hay combos
+  const hayCombos = filasDatos.some(f=>f.comboUnidades > 0);
+  const tituloCombo = combosDelDia.size === 1 ? [...combosDelDia][0] : 'Combos';
+  const comboInfo = hayCombos ? {titulo: tituloCombo, total: totalCombo} : null;
   // primera celda de cada sabor (para la línea que separa los grupos)
   const inicios = new Set(); let pos = 0;
   cols.forEach(c=>{ inicios.add(pos); pos += c.tamanos.length; });
@@ -5607,6 +6254,7 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
         ${fila.cantidades.map((v, i)=>celda(v, i)).join('')}
         <td class="num ini">${fila.cajaUnidades || ''}</td>
         <td>${esc(fila.cajaSabores)}</td>
+        ${hayCombos ? `<td class="num ini">${fila.comboUnidades || ''}</td><td>${esc(fila.comboDetalle)}</td>` : ''}
         <td>${esc(fila.direccion)}</td>
         <td>${fila.entrega}</td>
         <td>${esc(fila.telefono)}</td>
@@ -5640,6 +6288,7 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
               <th rowspan="2">Nombre</th>
               ${theadSabores}
               <th colspan="2" class="grupo">Cajas bites</th>
+              ${hayCombos ? `<th colspan="2" class="grupo">${esc(tituloCombo)}</th>` : ''}
               <th rowspan="2">Dirección</th>
               <th rowspan="2">Fecha de entrega</th>
               <th rowspan="2">Teléfono</th>
@@ -5650,6 +6299,7 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
               ${theadSaboresSub}
               <th class="sub ini">x 6 unidades</th>
               <th>Sabores</th>
+              ${hayCombos ? '<th class="sub ini">Cant.</th><th>Contenido</th>' : ''}
             </tr>
           </thead>
           <tbody>
@@ -5658,7 +6308,7 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
               <td><strong>Total</strong></td>
               ${totalesHtml}
               <td class="num ini"><strong>${totalCaja || ''}</strong></td>
-              <td></td><td></td><td></td><td></td><td></td><td></td>
+              <td></td>${hayCombos ? `<td class="num ini"><strong>${totalCombo || ''}</strong></td><td></td>` : ''}<td></td><td></td><td></td><td></td><td></td>
             </tr>
           </tbody>
         </table>
@@ -5671,7 +6321,7 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
     </div>
   `;
 
-  document.getElementById('btnDescargarExcel').addEventListener('click', ()=>exportarReporteExcel(fecha, cols, filasDatos, totales, totalCaja));
+  document.getElementById('btnDescargarExcel').addEventListener('click', ()=>exportarReporteExcel(fecha, cols, filasDatos, totales, totalCaja, comboInfo));
   box.querySelectorAll('[data-agregar-col]').forEach(b=>{
     b.addEventListener('click', async ()=>{
       const [prodId, tam] = b.dataset.agregarCol.split('|');
@@ -5682,21 +6332,26 @@ document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
   toast('Reporte generado');
 });
 
-function exportarReporteExcel(fecha, cols, filasDatos, totales, totalCaja){
+function exportarReporteExcel(fecha, cols, filasDatos, totales, totalCaja, comboInfo){
   if(typeof XLSX === 'undefined'){ toast('No se pudo generar el Excel'); return; }
 
   const n = cols.reduce((a,c)=>a + c.tamanos.length, 0);
   const filaEncab1 = ['Nombre'];
   const filaEncab2 = [''];
   cols.forEach(c=>{ c.tamanos.forEach((t, j)=>{ filaEncab1.push(j === 0 ? c.etiqueta : ''); filaEncab2.push(abrevTamano(t)); }); });
-  filaEncab1.push('Cajas bites', '', 'Dirección', 'Fecha de entrega', 'Teléfono', 'Anotaciones', 'Domicilio');
-  filaEncab2.push('x 6 unidades', 'Sabores', '', '', '', '', '');
+  filaEncab1.push('Cajas bites', '');
+  filaEncab2.push('x 6 unidades', 'Sabores');
+  if(comboInfo){ filaEncab1.push(comboInfo.titulo, ''); filaEncab2.push('Cant.', 'Contenido'); }
+  filaEncab1.push('Dirección', 'Fecha de entrega', 'Teléfono', 'Anotaciones', 'Domicilio');
+  filaEncab2.push('', '', '', '', '');
+  const extra = comboInfo ? 2 : 0;
 
   const filasExcel = filasDatos.map(fila=>[
     fila.nombre,
     ...fila.cantidades.map(v=>v || ''),
     fila.cajaUnidades || '',
     fila.cajaSabores,
+    ...(comboInfo ? [fila.comboUnidades || '', fila.comboDetalle] : []),
     fila.direccion,
     fila.entrega,
     fila.telefono,
@@ -5704,7 +6359,7 @@ function exportarReporteExcel(fecha, cols, filasDatos, totales, totalCaja){
     fila.domicilio
   ]);
 
-  const filaTotal = ['Total', ...totales.map(v=>v || ''), totalCaja || '', '', '', '', '', '', ''];
+  const filaTotal = ['Total', ...totales.map(v=>v || ''), totalCaja || '', '', ...(comboInfo ? [comboInfo.total || '', ''] : []), '', '', '', '', ''];
 
   const aoa = [filaEncab1, filaEncab2, ...filasExcel, filaTotal];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -5716,7 +6371,8 @@ function exportarReporteExcel(fecha, cols, filasDatos, totales, totalCaja){
     c0 += c.tamanos.length;
   });
   merges.push({ s:{r:0,c:1+n}, e:{r:0,c:2+n} });
-  for(let c = 3+n; c <= 7+n; c++){
+  if(comboInfo) merges.push({ s:{r:0,c:3+n}, e:{r:0,c:4+n} });
+  for(let c = 3+n+extra; c <= 7+n+extra; c++){
     merges.push({ s:{r:0,c:c}, e:{r:1,c:c} });
   }
   ws['!merges'] = merges;
@@ -5733,9 +6389,10 @@ function fechaUS(f){ return f ? fmtDateUS(f) : ''; }
 
 function cantidadVariantePedido(ped, prod, clave){
   let total = 0;
-  (ped.items || []).forEach(it=>{
+  const lista = esCombo(prod) ? (ped.items || []) : expandirItems(ped.items);
+  lista.forEach(it=>{
     if(it.productoId !== prod.id) return;
-    const k = prod.categoria === 'caja' ? (it.saborCaja || '') : tamanoItem(it, prod);
+    const k = prod.categoria === 'caja' ? (it.saborCaja || '') : esCombo(prod) ? (it.kitVersion || '') : tamanoItem(it, prod);
     if(k === clave) total += it.cantidad || 0;
   });
   return total;
