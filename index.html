@@ -431,6 +431,22 @@
   .autocomplete-item:last-child{border-bottom:none;}
   .autocomplete-item:hover, .autocomplete-item.active{background:var(--wheat);}
   .autocomplete-item .sub{display:block; font-size:11.5px; color:var(--ink-soft);}
+  #domMapa{height:360px; border-radius:12px; margin-top:10px; border:1px solid var(--line);}
+  .dom-color{display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:middle;}
+  .dom-check{display:inline-flex; align-items:center; gap:5px; font-weight:400; margin:0; cursor:pointer;}
+  .dom-check input{width:auto; margin:0;}
+  .dom-entrega{display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--line);}
+  .dom-num{flex:0 0 28px; height:28px; border-radius:50%; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center;}
+  .dom-datos{flex:1; min-width:0; font-size:14px;}
+  .dom-acciones{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:6px;}
+  .dom-acciones select{width:auto; margin:0; padding:4px 6px;}
+  .dom-acciones .btn{margin:0;}
+  .dom-pegar{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;}
+  .dom-pegar input{flex:1 1 220px; margin:0;}
+  .dom-ub{font-size:12.5px; font-weight:600;}
+  .dom-ub-ok{color:#405E10;} .dom-ub-rev{color:#C46A12;} .dom-ub-no{color:var(--rust);}
+  .dom-repartidor{display:flex; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line);}
+  .dom-mensaje-box textarea{width:100%;}
   .autocomplete-item.crear{color:var(--olive, #405E10); font-weight:600;}
   .insumo-nuevo{margin-top:6px; padding:8px; border-radius:10px; background:var(--wheat);}
   .toast{
@@ -619,6 +635,7 @@
   </div>
   <button data-view="pedido" class="active solo-admin">Nuevo pedido</button>
   <button data-view="pedidos" class="solo-admin">Pedidos</button>
+  <button data-view="domicilios" class="solo-admin">Domicilios</button>
   <button data-view="clientes" class="solo-admin">Clientes</button>
   <button data-view="productos" class="solo-admin">Productos</button>
   <button data-view="inventario">Inventario</button>
@@ -698,6 +715,11 @@
           <label>Costo del domicilio (COP)</label>
           <input type="number" id="pedCostoDomicilio" placeholder="0" step="any" disabled>
         </div>
+      </div>
+      <div id="pedUrgenteWrap" style="display:none; margin:-4px 0 8px;">
+        <label class="dom-check"><input type="checkbox" id="pedUrgente"> ⚡ Entrega urgente / temprano (va de primero en la ruta)</label>
+      </div>
+      <div class="row">
         <div>
           <label>¿Pagado?</label>
           <select id="pedPagado">
@@ -1310,6 +1332,54 @@
       <div id="sociosResumen" class="conteo-box" style="margin-top:12px;"></div>
       <div id="sociosLista"></div>
     </div>
+  </section>
+
+  <!-- DOMICILIOS -->
+  <section class="view" id="view-domicilios">
+    <div class="card">
+      <h2>Domicilios del día</h2>
+      <div class="row">
+        <div><label>Fecha de entrega</label><input type="date" id="domFecha"></div>
+        <div><label>Ciudad</label><select id="domCiudad"><option value="Barranquilla">Barranquilla</option><option value="Bogotá">Bogotá</option></select></div>
+      </div>
+      <div id="domResumen" class="muted" style="margin:4px 0 10px;"></div>
+      <label>Domiciliarios que salen</label>
+      <div id="domHoy" style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:10px;"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn secondary" id="btnDomUbicarTodas">📍 Ubicar direcciones</button>
+        <button type="button" class="btn secondary" id="btnDomRepartir">👥 Repartir por zonas</button>
+        <button type="button" class="btn" id="btnDomOrdenar">🧭 Ordenar rutas</button>
+      </div>
+      <div id="domAvisoMapa" class="aviso-stock" style="display:none; margin-top:8px;"></div>
+      <div id="domMapa" style="display:none;"></div>
+      <div class="muted" style="font-size:12px; margin-top:6px;">En el mapa puedes arrastrar un punto para corregir la ubicación. Naranja = revisar ubicación.</div>
+    </div>
+    <div id="domGrupos"></div>
+    <details class="card" id="domConfig">
+      <summary><strong>⚙ Configuración de domicilios</strong></summary>
+      <label style="margin-top:10px;">Clave de Google Maps</label>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <input type="password" id="domMapsKey" placeholder="Pega aquí la clave (empieza por AIza…)" autocomplete="off" style="flex:1 1 220px; margin:0;">
+        <button type="button" class="btn small" id="btnDomGuardarClave" style="margin:0;">Guardar clave</button>
+      </div>
+      <div class="muted" id="domEstadoClave" style="font-size:12px; margin-bottom:10px;"></div>
+      <label>Dirección de salida (cocina)</label>
+      <div class="muted" style="font-size:12px;">Escribe la dirección o pega el enlace de Google Maps de la cocina.</div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:4px;"><strong style="width:100px;">Barranquilla</strong><input type="text" class="dom-salida" data-ciudad="Barranquilla" style="flex:1 1 200px; margin:0;"><button type="button" class="btn small btn-dom-salida" data-ciudad="Barranquilla" style="margin:0;">Guardar</button></div>
+      <div class="muted dom-salida-estado" data-ciudad="Barranquilla" style="font-size:12px; margin:2px 0 6px 106px;"></div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><strong style="width:100px;">Bogotá</strong><input type="text" class="dom-salida" data-ciudad="Bogotá" style="flex:1 1 200px; margin:0;"><button type="button" class="btn small btn-dom-salida" data-ciudad="Bogotá" style="margin:0;">Guardar</button></div>
+      <div class="muted dom-salida-estado" data-ciudad="Bogotá" style="font-size:12px; margin:2px 0 10px 106px;"></div>
+      <label>Domiciliarios</label>
+      <div id="domDomiciliariosLista"></div>
+      <div class="row" style="margin-top:8px;">
+        <div><input type="text" id="domNuevoNombre" placeholder="Nombre"></div>
+        <div><input type="text" id="domNuevoTelefono" placeholder="Celular (opcional, para WhatsApp)"></div>
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <select id="domNuevoCiudad" style="flex:1 1 160px; margin:0;"><option value="Barranquilla">Barranquilla</option><option value="Bogotá">Bogotá</option><option value="">Ambas ciudades</option></select>
+        <button type="button" class="btn secondary small" id="btnDomAgregarRepartidor" style="margin:0;">+ Agregar domiciliario</button>
+      </div>
+    </details>
   </section>
 
   <!-- REPORTE -->
@@ -2314,9 +2384,10 @@ async function loadAll(){
       configReporte = d && Array.isArray(d.columnas) ? d.columnas : null;
       const t = arr.find(x=>x.id === 'tamanos');
       aplicarTamanos(t && Array.isArray(t.lista) ? t.lista : null);
-    }, ()=>{ if(document.getElementById('configReporteBox').open && !cfgBorrador) renderConfigReporte(); });
+      aplicarConfigDomicilios(arr.find(x=>x.id === 'domicilios'));
+    }, ()=>{ if(document.getElementById('configReporteBox').open && !cfgBorrador) renderConfigReporte(); refrescarDomiciliosSiVisible(); });
     firebaseEscuchar('clientes', arr=>{ clientes = arr; }, ()=>{
-      renderClientesLista(); fillClienteSelect(); fillFiltrosPedidos();
+      renderClientesLista(); fillClienteSelect(); fillFiltrosPedidos(); refrescarDomiciliosSiVisible();
     });
     firebaseEscuchar('productos', arr=>{ productos = arr; }, ()=>{
       cargaInicial.productos = true;
@@ -2327,6 +2398,7 @@ async function loadAll(){
     firebaseEscuchar('pedidos', arr=>{ pedidos = arr; }, ()=>{
       cargaInicial.pedidos = true;
       renderPedidosLista();
+      refrescarDomiciliosSiVisible();
       renderInsumosLista(); // lo comprometido sale de los pedidos pendientes
       intentarMigracion();
     });
@@ -2372,6 +2444,7 @@ async function loadAll(){
     gastos = g.status === 'fulfilled' && g.value ? JSON.parse(g.value.value) : [];
     personas = pe.status === 'fulfilled' && pe.value ? JSON.parse(pe.value.value) : [];
     conteos = ct.status === 'fulfilled' && ct.value ? JSON.parse(ct.value.value) : [];
+    try{ const cd = await storageAdapter.get('zena:configDomicilios', true); if(cd && cd.value) aplicarConfigDomicilios(JSON.parse(cd.value)); }catch(e){ console.error(e); }
     try{ const tz = await storageAdapter.get('zena:configTamanos', true); if(tz && tz.value) aplicarTamanos(JSON.parse(tz.value).lista); }catch(e){ console.error(e); }
     try{ const cr = await storageAdapter.get('zena:configReporte', true); if(cr && cr.value){ const d = JSON.parse(cr.value); configReporte = Array.isArray(d.columnas) ? d.columnas : null; } }catch(e){ console.error(e); }
     cargaInicial.productos = true;
@@ -2648,6 +2721,7 @@ document.querySelectorAll('.menu-panel button[data-view]').forEach(btn=>{
     if(btn.dataset.view === 'reporte') actualizarUnidadesGrande();
     if(btn.dataset.view === 'inventario'){ renderInsumosLista(); renderMovimientosLista(); renderConteosLista(); }
     if(btn.dataset.view === 'compras'){ fillCompraInsumoSelect(); renderComprasLista(); }
+    if(btn.dataset.view === 'domicilios') renderDomicilios();
     if(btn.dataset.view === 'gastos'){ renderGastosLista(); }
     if(btn.dataset.view === 'socios'){ renderCuentasSocios(); }
     if(btn.dataset.view === 'usuarios'){ renderUsuariosLista(); }
@@ -5653,6 +5727,8 @@ document.getElementById('pedTieneDomicilio').addEventListener('change', (e)=>{
   const costoInput = document.getElementById('pedCostoDomicilio');
   costoInput.disabled = e.target.value !== 'Sí';
   if(costoInput.disabled) costoInput.value = '';
+  document.getElementById('pedUrgenteWrap').style.display = e.target.value === 'Sí' ? '' : 'none';
+  if(e.target.value !== 'Sí') document.getElementById('pedUrgente').checked = false;
   recalcTotales();
 });
 document.getElementById('pedCostoDomicilio').addEventListener('input', recalcTotales);
@@ -5743,6 +5819,8 @@ function limpiarFormPedido(){
   document.getElementById('pedNotas').value = '';
   document.getElementById('pedItems').innerHTML = '';
   document.getElementById('pedTieneDomicilio').value = 'No';
+  document.getElementById('pedUrgente').checked = false;
+  document.getElementById('pedUrgenteWrap').style.display = 'none';
   document.getElementById('pedCostoDomicilio').value = '';
   document.getElementById('pedCostoDomicilio').disabled = true;
   document.getElementById('pedPagado').value = 'No pagado';
@@ -5771,6 +5849,8 @@ function cargarPedidoEnFormulario(ped){
   document.getElementById('pedFechaEntrega').value = ped.fechaEntrega || '';
   document.getElementById('pedNotas').value = ped.notas || '';
   document.getElementById('pedTieneDomicilio').value = ped.tieneDomicilio || 'No';
+  document.getElementById('pedUrgente').checked = !!ped.urgente && ped.tieneDomicilio === 'Sí';
+  document.getElementById('pedUrgenteWrap').style.display = ped.tieneDomicilio === 'Sí' ? '' : 'none';
   document.getElementById('pedCostoDomicilio').disabled = (ped.tieneDomicilio !== 'Sí');
   document.getElementById('pedCostoDomicilio').value = ped.costoDomicilio || '';
   document.getElementById('pedPagado').value = ped.pagado || 'No pagado';
@@ -5844,7 +5924,7 @@ async function guardarPedidoForm(){
 
   if(pedidoEditandoId){
     const existente = pedidos.find(p=>p.id === pedidoEditandoId);
-    const pedidoActualizado = estadoInventario({...existente, id: pedidoEditandoId, clienteId, direccion, ciudad, fechaPedido, fechaProduccion, fechaEntrega, notas, items, tieneDomicilio, costoDomicilio, valorProductos, total, pagado, metodoPago: metodoForm !== null ? metodoForm : (existente.metodoPago || '')});
+    const pedidoActualizado = estadoInventario({...existente, id: pedidoEditandoId, clienteId, direccion, ciudad, fechaPedido, fechaProduccion, fechaEntrega, notas, items, tieneDomicilio, urgente: tieneDomicilio === 'Sí' && document.getElementById('pedUrgente').checked, costoDomicilio, valorProductos, total, pagado, metodoPago: metodoForm !== null ? metodoForm : (existente.metodoPago || '')});
     if(usandoFirebase && db){
       await firebaseGuardarDoc('pedidos', pedidoActualizado);
     }else{
@@ -5865,7 +5945,7 @@ async function guardarPedidoForm(){
     return;
   }
 
-  const nuevoPedido = estadoInventario({id:uid(), clienteId, direccion, ciudad, fechaPedido, fechaProduccion, fechaEntrega, notas, items, tieneDomicilio, costoDomicilio, valorProductos, total, pagado, metodoPago: metodoForm || ''});
+  const nuevoPedido = estadoInventario({id:uid(), clienteId, direccion, ciudad, fechaPedido, fechaProduccion, fechaEntrega, notas, items, tieneDomicilio, urgente: tieneDomicilio === 'Sí' && document.getElementById('pedUrgente').checked, costoDomicilio, valorProductos, total, pagado, metodoPago: metodoForm || ''});
   if(usandoFirebase && db){
     await firebaseGuardarDoc('pedidos', nuevoPedido);
   }else{
@@ -6155,6 +6235,595 @@ document.getElementById('btnCopiarMensajeDomiciliario').addEventListener('click'
     toast('Selecciona y copia el mensaje manualmente');
   }
 });
+
+// ================= DOMICILIOS (panel de rutas) =================
+// Datos: config/domicilios {mapsKey, salidas{ciudad:{direccion,lat,lng}}, domiciliarios[{id,nombre,ciudad,telefono}]}
+// Cliente.ubicacion {lat,lng,direccion,fuente,revisar} · Pedido: urgente, domiciliarioId, ordenRuta, ubicacionEntrega (si va a otra dirección)
+let configDomicilios = {id: 'domicilios', mapsKey: '', salidas: {}, domiciliarios: []};
+let domFecha = '', domCiudad = 'Barranquilla';
+let domRutas = {};          // por domiciliario: {path, distanciaM, duracionMs, conGoogle}
+let gmaps = null, gmapsCargando = null, domMapa = null, domMarcadores = [], domLineas = [];
+const DOM_COLORES = ['#405E10', '#B5562B', '#2F6FA3', '#8A3FA0', '#C79A1E', '#1E8A7A', '#A33A57', '#555555'];
+const SIN_ASIGNAR = '';
+
+function aplicarConfigDomicilios(d){
+  configDomicilios = {id: 'domicilios', mapsKey: '', salidas: {}, domiciliarios: [], ...(d || {})};
+  if(!Array.isArray(configDomicilios.domiciliarios)) configDomicilios.domiciliarios = [];
+  if(!configDomicilios.salidas || typeof configDomicilios.salidas !== 'object') configDomicilios.salidas = {};
+}
+async function guardarConfigDomicilios(){
+  if(usandoFirebase && db) await firebaseGuardarDoc('config', configDomicilios);
+  else await storageAdapter.set('zena:configDomicilios', JSON.stringify(configDomicilios), true);
+}
+function normDir(t){ return normalizarTxt(t || '').replace(/[#.,\-–]/g, ' ').replace(/\b(no|numero|n°|nro)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+function clienteDe(ped){ return clientes.find(c=>c.id === ped.clienteId); }
+function direccionEntrega(ped){ const c = clienteDe(ped); return (ped.direccion || (c ? c.direccion : '') || '').trim(); }
+function esDireccionDelCliente(ped){ const c = clienteDe(ped); return !!c && normDir(direccionEntrega(ped)) === normDir(c.direccion); }
+// Ubicación válida para la dirección actual del pedido (si la dirección cambió, ya no sirve)
+function ubicacionPedido(ped){
+  const dir = normDir(direccionEntrega(ped));
+  const u = ped.ubicacionEntrega;
+  if(u && typeof u.lat === 'number' && normDir(u.direccion) === dir) return u;
+  const c = clienteDe(ped);
+  if(c && c.ubicacion && typeof c.ubicacion.lat === 'number' && normDir(c.ubicacion.direccion) === dir) return c.ubicacion;
+  return null;
+}
+async function guardarUbicacionPedido(ped, ub){
+  const ubic = {lat: Math.round(ub.lat * 1e6) / 1e6, lng: Math.round(ub.lng * 1e6) / 1e6, direccion: direccionEntrega(ped), fuente: ub.fuente || 'manual', revisar: !!ub.revisar, fecha: new Date().toISOString()};
+  if(esDireccionDelCliente(ped)){
+    const c = clienteDe(ped);
+    const act = {...c, ubicacion: ubic};
+    if(usandoFirebase && db) await firebaseGuardarDoc('clientes', act);
+    else { const i = clientes.findIndex(x=>x.id === c.id); clientes[i] = act; await saveClientes(); }
+    Object.assign(c, act);
+  }else{
+    // va a otra dirección (ej: oficina): se guarda solo en el pedido, sin tocar la del cliente
+    await guardarPedidoCampos(ped, {ubicacionEntrega: ubic});
+  }
+}
+async function guardarPedidoCampos(ped, cambios){
+  const act = {...ped, ...cambios};
+  if(usandoFirebase && db) await firebaseGuardarDoc('pedidos', act);
+  else { const i = pedidos.findIndex(x=>x.id === ped.id); if(i !== -1) pedidos[i] = act; await savePedidos(); }
+  Object.assign(ped, cambios);
+}
+function fechaEntregaPedido(p){ return p.fechaEntrega || p.fechaProduccion || ''; }
+function entregasDelDia(){
+  return pedidos.filter(p=>p.tieneDomicilio === 'Sí' && fechaEntregaPedido(p) === domFecha && ciudadValida(p.ciudad) === domCiudad);
+}
+function domiciliariosCiudad(){ return configDomicilios.domiciliarios.filter(d=>!d.ciudad || d.ciudad === domCiudad); }
+function nombreDomiciliario(id){ const d = configDomicilios.domiciliarios.find(x=>x.id === id); return d ? d.nombre : 'Sin asignar'; }
+function colorDomiciliario(id){
+  if(!id) return '#888888';
+  const i = configDomicilios.domiciliarios.findIndex(x=>x.id === id);
+  return DOM_COLORES[(i < 0 ? 0 : i) % DOM_COLORES.length];
+}
+// Agrupa las entregas por domiciliario, en el orden guardado (urgentes primero si no hay orden)
+function gruposEntregas(){
+  const lista = entregasDelDia();
+  const validos = new Set(domiciliariosCiudad().map(d=>d.id));
+  const g = {};
+  lista.forEach(p=>{ const k = validos.has(p.domiciliarioId) ? p.domiciliarioId : SIN_ASIGNAR; (g[k] = g[k] || []).push(p); });
+  Object.values(g).forEach(arr=>arr.sort((a,b)=>{
+    const oa = typeof a.ordenRuta === 'number' ? a.ordenRuta : 1e6, ob = typeof b.ordenRuta === 'number' ? b.ordenRuta : 1e6;
+    return oa - ob || (b.urgente ? 1 : 0) - (a.urgente ? 1 : 0) || (clienteDe(a)?.nombre || '').localeCompare(clienteDe(b)?.nombre || '', 'es');
+  }));
+  return g;
+}
+
+// ---------- Google Maps ----------
+function cargarGoogleMaps(){
+  if(gmaps) return Promise.resolve(gmaps);
+  const key = (configDomicilios.mapsKey || '').trim();
+  if(!key) return Promise.reject(new Error('sin-clave'));
+  if(gmapsCargando) return gmapsCargando;
+  gmapsCargando = new Promise((resolve, reject)=>{
+    window.gm_authFailure = ()=>{ mostrarAvisoMapa('Google rechazó la clave de Maps. Revisa que la clave esté bien copiada, que tenga activados los 3 servicios y que permita el sitio zenafocacceria-del.github.io.'); };
+    window.__zenaMapsListo = ()=>{ gmaps = window.google.maps; resolve(gmaps); };
+    const s = document.createElement('script');
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&language=es&region=CO&callback=__zenaMapsListo`;
+    s.async = true;
+    s.onerror = ()=>{ gmapsCargando = null; reject(new Error('no-carga')); };
+    document.head.appendChild(s);
+    setTimeout(()=>{ if(!gmaps){ gmapsCargando = null; reject(new Error('no-carga')); } }, 20000);
+  });
+  return gmapsCargando;
+}
+function mostrarAvisoMapa(t){
+  const a = document.getElementById('domAvisoMapa');
+  if(!a) return;
+  a.innerHTML = t ? esc(t) : '';
+  a.style.display = t ? '' : 'none';
+}
+async function geocodificar(direccion, ciudad){
+  const g = await cargarGoogleMaps();
+  const {Geocoder} = await g.importLibrary('geocoding');
+  const geocoder = new Geocoder();
+  const resp = await geocoder.geocode({address: `${direccion}, ${ciudad}, Colombia`, region: 'co', componentRestrictions: {country: 'CO'}});
+  const r = resp && resp.results && resp.results[0];
+  if(!r) return null;
+  const loc = r.geometry.location;
+  const lat = typeof loc.lat === 'function' ? loc.lat() : loc.lat, lng = typeof loc.lng === 'function' ? loc.lng() : loc.lng;
+  const tipo = r.geometry.location_type || '';
+  const enCiudad = (r.address_components || []).some(c=>normalizarTxt(c.long_name).includes(normalizarTxt(ciudad).replace(/ d\.?c\.?$/, '')));
+  // dudosa: Google no encontró la casa exacta (solo la calle o el barrio) o la ubicó en otra ciudad
+  const revisar = !!r.partial_match || !['ROOFTOP', 'RANGE_INTERPOLATED'].includes(tipo) || !enCiudad;
+  return {lat, lng, fuente: 'google', revisar, encontrada: r.formatted_address || ''};
+}
+// Extrae coordenadas de un enlace de Google Maps / ubicación de WhatsApp o de "lat, lng"
+function coordenadasDeTexto(t){
+  t = (t || '').trim();
+  try{ t = decodeURIComponent(t); }catch(e){}
+  const pats = [/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/, /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/, /[?&](?:q|query|ll|destination|daddr)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/, /^(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)$/];
+  for(const p of pats){ const m = t.match(p); if(m){ const lat = parseFloat(m[1]), lng = parseFloat(m[2]); if(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return {lat, lng}; } }
+  return null;
+}
+function distanciaKm(a, b){
+  const R = 6371, rad = x=>x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+// Orden aproximado sin Google (vecino más cercano + mejora 2-opt), ruta abierta desde el origen
+function ordenAproximado(origen, puntos){
+  if(puntos.length <= 1) return puntos.map((_, i)=>i);
+  const quedan = puntos.map((_, i)=>i), orden = [];
+  let actual = origen;
+  while(quedan.length){
+    let mejor = 0;
+    quedan.forEach((idx, j)=>{ if(distanciaKm(actual, puntos[idx]) < distanciaKm(actual, puntos[quedan[mejor]])) mejor = j; });
+    const idx = quedan.splice(mejor, 1)[0];
+    orden.push(idx); actual = puntos[idx];
+  }
+  const largo = o=>o.reduce((a, idx, k)=>a + distanciaKm(k ? puntos[o[k - 1]] : origen, puntos[idx]), 0);
+  let mejoro = true, vueltas = 0;
+  while(mejoro && vueltas++ < 50){
+    mejoro = false;
+    for(let i = 0; i < orden.length - 1; i++) for(let k = i + 1; k < orden.length; k++){
+      const n = [...orden.slice(0, i), ...orden.slice(i, k + 1).reverse(), ...orden.slice(k + 1)];
+      if(largo(n) + 1e-9 < largo(orden)){ orden.splice(0, orden.length, ...n); mejoro = true; }
+    }
+  }
+  return orden;
+}
+// Ordena paradas con Google (ruta abierta: termina en la entrega más lejana). Devuelve índices y el trazo.
+async function ordenGoogle(origen, puntos){
+  if(puntos.length === 0) return {orden: [], path: [], distanciaM: 0, duracionMs: 0};
+  const g = await cargarGoogleMaps();
+  const {Route} = await g.importLibrary('routes');
+  let lejano = 0;
+  puntos.forEach((p, i)=>{ if(distanciaKm(origen, p) > distanciaKm(origen, puntos[lejano])) lejano = i; });
+  const intermedios = puntos.map((p, i)=>i).filter(i=>i !== lejano);
+  if(intermedios.length > 25) throw new Error('muchas-paradas');
+  const {routes} = await Route.computeRoutes({
+    origin: {lat: origen.lat, lng: origen.lng},
+    destination: {lat: puntos[lejano].lat, lng: puntos[lejano].lng},
+    intermediates: intermedios.map(i=>({location: {lat: puntos[i].lat, lng: puntos[i].lng}})),
+    travelMode: 'DRIVING',
+    optimizeWaypointOrder: intermedios.length > 1,
+    fields: ['optimizedIntermediateWaypointIndices', 'distanceMeters', 'durationMillis', 'path']
+  });
+  const r = routes && routes[0];
+  if(!r) throw new Error('sin-ruta');
+  const opt = (r.optimizedIntermediateWaypointIndices && r.optimizedIntermediateWaypointIndices.length === intermedios.length) ? r.optimizedIntermediateWaypointIndices : intermedios.map((_, k)=>k);
+  return {orden: [...opt.map(k=>intermedios[k]), lejano], path: r.path || [], distanciaM: r.distanceMeters || 0, duracionMs: r.durationMillis || 0};
+}
+function salidaCiudad(){ const s = configDomicilios.salidas[domCiudad]; return s && typeof s.lat === 'number' ? s : null; }
+
+// Ordena la ruta de un domiciliario: urgentes primero, después el resto; sin ubicación al final
+async function ordenarRutaGrupo(clave, lista){
+  const salida = salidaCiudad();
+  const conUb = lista.filter(p=>ubicacionPedido(p)), sinUb = lista.filter(p=>!ubicacionPedido(p));
+  const urg = conUb.filter(p=>p.urgente), resto = conUb.filter(p=>!p.urgente);
+  let conGoogle = true, path = [], distanciaM = 0, duracionMs = 0;
+  async function tramo(origen, grupo){
+    const pts = grupo.map(p=>ubicacionPedido(p));
+    if(!grupo.length) return [];
+    let res = null;
+    if(conGoogle){
+      try{ res = await ordenGoogle(origen, pts); }
+      catch(e){ console.error('Ruta con Google', e); conGoogle = false; }
+    }
+    if(!res) res = {orden: ordenAproximado(origen, pts), path: []};
+    path = path.concat(res.path || []); distanciaM += res.distanciaM || 0; duracionMs += res.duracionMs || 0;
+    return res.orden.map(i=>grupo[i]);
+  }
+  const origen = salida || (conUb[0] ? ubicacionPedido(conUb[0]) : null);
+  let orden = [];
+  if(origen){
+    const u = await tramo(origen, urg);
+    const desde = u.length ? ubicacionPedido(u[u.length - 1]) : origen;
+    orden = u.concat(await tramo(desde, resto));
+  }
+  orden = orden.concat(sinUb);
+  domRutas[clave] = {path, distanciaM, duracionMs, conGoogle: conGoogle && conUb.length > 0};
+  for(let i = 0; i < orden.length; i++){
+    if(orden[i].ordenRuta !== i + 1) await guardarPedidoCampos(orden[i], {ordenRuta: i + 1});
+  }
+  return conGoogle;
+}
+
+// ---------- Repartir entre domiciliarios (por zonas alrededor de la cocina) ----------
+async function repartirEntregas(ids){
+  const lista = entregasDelDia();
+  if(!ids.length){ toast('Marca los domiciliarios que salen hoy'); return; }
+  const salida = salidaCiudad();
+  const conUb = lista.filter(p=>ubicacionPedido(p)), sinUb = lista.filter(p=>!ubicacionPedido(p));
+  let orden = conUb;
+  if(salida){
+    const ang = p=>{ const u = ubicacionPedido(p); return Math.atan2(u.lat - salida.lat, u.lng - salida.lng); };
+    orden = [...conUb].sort((a, b)=>ang(a) - ang(b));
+    // empieza el barrido en el hueco angular más grande para no partir una zona en dos
+    if(orden.length > 2){
+      let mayor = 0, idx = 0;
+      orden.forEach((p, i)=>{ const sig = orden[(i + 1) % orden.length]; let d = ang(sig) - ang(p); if(d <= 0) d += 2 * Math.PI; if(d > mayor){ mayor = d; idx = (i + 1) % orden.length; } });
+      orden = orden.slice(idx).concat(orden.slice(0, idx));
+    }
+  }
+  const asignacion = new Map();
+  const tam = Math.ceil(orden.length / ids.length);
+  orden.forEach((p, i)=>asignacion.set(p.id, ids[Math.min(ids.length - 1, Math.floor(i / Math.max(tam, 1)))]));
+  sinUb.forEach(p=>{
+    const cuenta = ids.map(id=>[...asignacion.values()].filter(v=>v === id).length);
+    asignacion.set(p.id, ids[cuenta.indexOf(Math.min(...cuenta))]);
+  });
+  for(const p of lista){ const d = asignacion.get(p.id); if(p.domiciliarioId !== d) await guardarPedidoCampos(p, {domiciliarioId: d, ordenRuta: null}); }
+  domRutas = {};
+  toast('Entregas repartidas por zonas. Ahora toca "Ordenar rutas"');
+  renderDomicilios();
+}
+
+// ---------- Mensaje ----------
+function enlacesRuta(salida, paradas){
+  const pts = paradas.map(p=>ubicacionPedido(p)).filter(Boolean);
+  const out = [];
+  let origen = salida || pts[0];
+  let inicio = salida ? 0 : 1;
+  for(let i = inicio; i < pts.length; i += 10){
+    const parte = pts.slice(i, i + 10);
+    const dest = parte[parte.length - 1], way = parte.slice(0, -1);
+    const f = p=>`${p.lat},${p.lng}`;
+    let url = `https://www.google.com/maps/dir/?api=1&origin=${f(origen)}&destination=${f(dest)}&travelmode=driving`;
+    if(way.length) url += '&waypoints=' + way.map(f).join('%7C');
+    out.push({desde: i + 1, hasta: i + parte.length, url});
+    origen = dest;
+  }
+  return out;
+}
+function textoCobro(p){
+  if(p.pagado === 'Pagado') return '✅ Pagado';
+  if(p.pagado === 'Crédito') return '🧾 Crédito (no cobrar)';
+  return `💵 Cobrar: ${fmtMoney(p.total || 0)}`;
+}
+function mensajeDomiciliario(clave, lista){
+  const salida = salidaCiudad();
+  const nombre = clave ? nombreDomiciliario(clave) : '';
+  const enc = `¡Hola${nombre ? ' ' + nombre.split(' ')[0] : ''}! 👋🍞 Aquí va la ruta de entregas del ${fmtDate(domFecha)} (${domCiudad}), en orden. Muchas gracias por el apoyo 💚`;
+  const bloques = lista.map((p, i)=>{
+    const c = clienteDe(p);
+    const ub = ubicacionPedido(p);
+    const lineas = [
+      `${i + 1}. ${c ? c.nombre : '(cliente eliminado)'}${p.urgente ? ' ⚡ URGENTE / TEMPRANO' : ''}`,
+      `📍 ${direccionEntrega(p) || 'Sin dirección registrada'}${ub ? '' : ' (⚠️ sin ubicar en el mapa: confirma con el cliente)'}`,
+      `📞 ${c && c.telefono ? c.telefono : 'Sin teléfono registrado'}`,
+      `🧺 ${(p.items || []).map(textoItem).join(', ')}`,
+      textoCobro(p)
+    ];
+    if(p.notas) lineas.push(`📝 ${p.notas}`);
+    return lineas.join('\n');
+  });
+  const totalCobrar = lista.filter(p=>p.pagado !== 'Pagado' && p.pagado !== 'Crédito').reduce((a, p)=>a + (p.total || 0), 0);
+  const enlaces = enlacesRuta(salida, lista.filter(p=>ubicacionPedido(p)));
+  let txt = enc + '\n\n' + bloques.join('\n\n');
+  if(totalCobrar) txt += `\n\n💰 Total a cobrar: ${fmtMoney(totalCobrar)}`;
+  if(enlaces.length){
+    txt += '\n\n🗺️ Ruta en Google Maps:';
+    enlaces.forEach((e, i)=>{ txt += `\n${enlaces.length > 1 ? `Parte ${i + 1} (entregas ${e.desde} a ${e.hasta}): ` : ''}${e.url}`; });
+  }
+  txt += '\n\nCualquier cosa me escribes por aquí mismo. ¡Buen viaje! 🛵';
+  return txt;
+}
+
+// ---------- Mapa ----------
+let domDibujo = 0;
+async function dibujarMapa(grupos){
+  const turno = ++domDibujo;
+  const cont = document.getElementById('domMapa');
+  let g;
+  try{ g = await cargarGoogleMaps(); }
+  catch(e){ cont.style.display = 'none'; return; }
+  cont.style.display = '';
+  const {Map} = await g.importLibrary('maps');
+  if(turno !== domDibujo) return; // ya empezó un dibujo más nuevo
+  if(!domMapa) domMapa = new Map(cont, {center: {lat: 10.98, lng: -74.81}, zoom: 12, mapTypeControl: false, streetViewControl: false, fullscreenControl: true});
+  domMarcadores.forEach(m=>m.setMap(null)); domLineas.forEach(l=>l.setMap(null));
+  domMarcadores = []; domLineas = [];
+  const bounds = new g.LatLngBounds();
+  const salida = salidaCiudad();
+  if(salida){
+    domMarcadores.push(new g.Marker({map: domMapa, position: {lat: salida.lat, lng: salida.lng}, title: 'Cocina (salida)', label: {text: '🏠', fontSize: '16px'}}));
+    bounds.extend({lat: salida.lat, lng: salida.lng});
+  }
+  Object.entries(grupos).forEach(([clave, lista])=>{
+    const color = colorDomiciliario(clave);
+    lista.forEach((p, i)=>{
+      const ub = ubicacionPedido(p);
+      if(!ub) return;
+      const c = clienteDe(p);
+      const m = new g.Marker({map: domMapa, position: {lat: ub.lat, lng: ub.lng}, draggable: true, title: `${i + 1}. ${c ? c.nombre : ''} — arrastra para corregir la ubicación`,
+        label: {text: String(i + 1), color: '#fff', fontWeight: '700'},
+        icon: {path: g.SymbolPath.CIRCLE, scale: 13, fillColor: ub.revisar ? '#D9822B' : color, fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2}});
+      m.addListener('dragend', async ev=>{
+        const pos = ev && ev.latLng ? ev.latLng : m.getPosition();
+        await guardarUbicacionPedido(p, {lat: pos.lat(), lng: pos.lng(), fuente: 'mapa', revisar: false});
+        toast('Ubicación corregida');
+        renderDomicilios();
+      });
+      domMarcadores.push(m);
+      bounds.extend({lat: ub.lat, lng: ub.lng});
+    });
+    const r = domRutas[clave];
+    if(r && r.path && r.path.length) domLineas.push(new g.Polyline({map: domMapa, path: r.path, strokeColor: color, strokeOpacity: 0.85, strokeWeight: 4}));
+  });
+  if(!bounds.isEmpty()) domMapa.fitBounds(bounds);
+}
+
+// ---------- Pantalla ----------
+function estadoUbicacionHTML(p){
+  const ub = ubicacionPedido(p);
+  if(!ub) return '<span class="dom-ub dom-ub-no">✗ Sin ubicar</span>';
+  if(ub.revisar) return '<span class="dom-ub dom-ub-rev">⚠ Revisar ubicación</span>';
+  return '<span class="dom-ub dom-ub-ok">✓ Ubicado</span>';
+}
+function renderDomicilios(){
+  const vista = document.getElementById('view-domicilios');
+  if(!vista) return;
+  if(!domFecha) domFecha = hoyLocal();
+  document.getElementById('domFecha').value = domFecha;
+  document.getElementById('domCiudad').value = domCiudad;
+  // configuración
+  document.getElementById('domMapsKey').value = configDomicilios.mapsKey || '';
+  document.getElementById('domEstadoClave').textContent = configDomicilios.mapsKey ? '✓ Clave guardada' : 'Sin clave: el mapa y el orden con Google no funcionan hasta que la pongas';
+  CIUDADES.forEach(ci=>{
+    const s = configDomicilios.salidas[ci] || {};
+    const inp = document.querySelector(`.dom-salida[data-ciudad="${ci}"]`);
+    if(inp && document.activeElement !== inp) inp.value = s.direccion || '';
+    const est = document.querySelector(`.dom-salida-estado[data-ciudad="${ci}"]`);
+    if(est) est.textContent = typeof s.lat === 'number' ? `✓ Ubicada (${s.lat.toFixed(5)}, ${s.lng.toFixed(5)})` : 'Sin ubicar';
+  });
+  document.getElementById('domDomiciliariosLista').innerHTML = configDomicilios.domiciliarios.length
+    ? configDomicilios.domiciliarios.map(d=>`<div class="dom-repartidor"><span class="dom-color" style="background:${colorDomiciliario(d.id)}"></span><strong>${esc(d.nombre)}</strong> <span class="muted">${esc(d.ciudad || 'Ambas ciudades')}${d.telefono ? ' · ' + esc(d.telefono) : ''}</span> <button type="button" class="btn danger small" data-del-dom="${esc(d.id)}" style="margin:0 0 0 auto;">Quitar</button></div>`).join('')
+    : '<div class="muted">Aún no hay domiciliarios. Agrégalos abajo (si no hay, todo sale en una sola ruta).</div>';
+
+  // domiciliarios que salen hoy
+  const dc = domiciliariosCiudad();
+  const lista = entregasDelDia();
+  const asignados = new Set(lista.map(p=>p.domiciliarioId).filter(Boolean));
+  document.getElementById('domHoy').innerHTML = dc.length
+    ? dc.map(d=>`<label class="dom-check"><input type="checkbox" class="dom-hoy" value="${esc(d.id)}" ${asignados.has(d.id) || !asignados.size ? 'checked' : ''}> <span class="dom-color" style="background:${colorDomiciliario(d.id)}"></span> ${esc(d.nombre)}</label>`).join('')
+    : '<span class="muted">No hay domiciliarios para esta ciudad: todas las entregas van en una sola ruta.</span>';
+  document.getElementById('btnDomRepartir').style.display = dc.length > 1 ? '' : 'none';
+
+  // resumen
+  const sinUb = lista.filter(p=>!ubicacionPedido(p)).length, rev = lista.filter(p=>{ const u = ubicacionPedido(p); return u && u.revisar; }).length;
+  document.getElementById('domResumen').innerHTML = lista.length
+    ? `<strong>${lista.length}</strong> entrega${lista.length === 1 ? '' : 's'} con domicilio · ${lista.filter(p=>p.urgente).length} urgente(s)` +
+      (sinUb ? ` · <span class="dom-ub-no">${sinUb} sin ubicar</span>` : '') + (rev ? ` · <span class="dom-ub-rev">${rev} por revisar</span>` : '') +
+      (salidaCiudad() ? '' : ` · <span class="dom-ub-no">falta la dirección de salida de ${esc(domCiudad)} (en Configuración)</span>`)
+    : `No hay pedidos con domicilio para el ${fmtDate(domFecha)} en ${esc(domCiudad)}.`;
+
+  // grupos
+  const grupos = gruposEntregas();
+  const claves = Object.keys(grupos).sort((a, b)=>(a === SIN_ASIGNAR) - (b === SIN_ASIGNAR) || nombreDomiciliario(a).localeCompare(nombreDomiciliario(b), 'es'));
+  const optsDom = id=>`<option value="">Sin asignar</option>` + dc.map(d=>`<option value="${esc(d.id)}" ${d.id === id ? 'selected' : ''}>${esc(d.nombre)}</option>`).join('');
+  document.getElementById('domGrupos').innerHTML = claves.map(clave=>{
+    const l = grupos[clave];
+    const r = domRutas[clave];
+    const info = r ? (r.conGoogle ? ` · ${(r.distanciaM / 1000).toFixed(1)} km · ~${Math.round(r.duracionMs / 60000)} min (Google)` : ' · orden aproximado (sin Google)') : '';
+    const d = configDomicilios.domiciliarios.find(x=>x.id === clave);
+    return `<div class="card dom-grupo" data-grupo="${esc(clave)}">
+      <h3 style="margin:0 0 8px;"><span class="dom-color" style="background:${colorDomiciliario(clave)}"></span> ${clave ? esc(nombreDomiciliario(clave)) : (dc.length ? 'Sin asignar' : 'Ruta del día')} <span class="muted" style="font-weight:400; font-size:13px;">${l.length} entrega${l.length === 1 ? '' : 's'}${info}</span></h3>
+      ${l.map((p, i)=>{
+        const c = clienteDe(p);
+        return `<div class="dom-entrega" data-id="${esc(p.id)}">
+          <div class="dom-num" style="background:${colorDomiciliario(clave)}">${i + 1}</div>
+          <div class="dom-datos">
+            <strong>${esc(c ? c.nombre : '(cliente eliminado)')}</strong> ${p.urgente ? '<span class="pill" style="background:var(--rust);">⚡ Urgente</span>' : ''}<br>
+            <span>${esc(direccionEntrega(p) || 'Sin dirección')}</span> · <span class="muted">${esc(c && c.telefono ? c.telefono : 'sin teléfono')}</span><br>
+            ${estadoUbicacionHTML(p)} <span class="muted">· ${esc(textoCobro(p))}</span>
+            <div class="dom-acciones">
+              <label class="dom-check"><input type="checkbox" class="dom-urgente" ${p.urgente ? 'checked' : ''}> Urgente / temprano</label>
+              ${dc.length ? `<select class="dom-asignar">${optsDom(clave)}</select>` : ''}
+              <button type="button" class="btn secondary small dom-subir" ${i === 0 ? 'disabled' : ''} title="Subir">↑</button>
+              <button type="button" class="btn secondary small dom-bajar" ${i === l.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
+              <button type="button" class="btn secondary small dom-ubicar">📍 Ubicar</button>
+            </div>
+            <div class="dom-pegar" style="display:none;">
+              <input type="text" class="dom-enlace" placeholder="Pega el enlace de Google Maps, la ubicación de WhatsApp o 'lat, lng'">
+              <button type="button" class="btn small dom-guardar-enlace" style="margin:0;">Guardar</button>
+              <button type="button" class="btn secondary small dom-buscar" style="margin:0;">Buscar con Google</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+      <button type="button" class="btn secondary small dom-mensaje" style="margin-top:8px;">Generar mensaje${clave ? ' para ' + esc(nombreDomiciliario(clave)) : ''}</button>
+      <div class="dom-mensaje-box" style="display:none;">
+        <textarea rows="12" readonly></textarea>
+        <button type="button" class="btn secondary small dom-copiar">Copiar mensaje</button>
+        ${d && d.telefono ? `<a class="btn secondary small dom-wa" target="_blank" rel="noopener">Abrir WhatsApp de ${esc(d.nombre.split(' ')[0])}</a>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  conectarDomicilios(grupos);
+  dibujarMapa(grupos);
+}
+function conectarDomicilios(grupos){
+  const box = document.getElementById('domGrupos');
+  const ped = el=>pedidos.find(p=>p.id === el.closest('.dom-entrega').dataset.id);
+  const grupoDe = el=>{ const k = el.closest('.dom-grupo').dataset.grupo; return grupos[k] || []; };
+  box.querySelectorAll('.dom-urgente').forEach(cb=>cb.addEventListener('change', async ()=>{
+    await guardarPedidoCampos(ped(cb), {urgente: cb.checked});
+    renderDomicilios();
+  }));
+  box.querySelectorAll('.dom-asignar').forEach(sel=>sel.addEventListener('change', async ()=>{
+    await guardarPedidoCampos(ped(sel), {domiciliarioId: sel.value || null, ordenRuta: null});
+    domRutas = {};
+    renderDomicilios();
+  }));
+  const mover = async (btn, delta)=>{
+    const l = grupoDe(btn), p = ped(btn), i = l.indexOf(p), j = i + delta;
+    if(j < 0 || j >= l.length) return;
+    [l[i], l[j]] = [l[j], l[i]];
+    for(let k = 0; k < l.length; k++) if(l[k].ordenRuta !== k + 1) await guardarPedidoCampos(l[k], {ordenRuta: k + 1});
+    delete domRutas[btn.closest('.dom-grupo').dataset.grupo];
+    renderDomicilios();
+  };
+  box.querySelectorAll('.dom-subir').forEach(b=>b.addEventListener('click', ()=>mover(b, -1)));
+  box.querySelectorAll('.dom-bajar').forEach(b=>b.addEventListener('click', ()=>mover(b, 1)));
+  box.querySelectorAll('.dom-ubicar').forEach(b=>b.addEventListener('click', ()=>{
+    const pg = b.closest('.dom-datos').querySelector('.dom-pegar');
+    pg.style.display = pg.style.display === 'none' ? '' : 'none';
+  }));
+  box.querySelectorAll('.dom-guardar-enlace').forEach(b=>b.addEventListener('click', async ()=>{
+    const t = b.closest('.dom-pegar').querySelector('.dom-enlace').value;
+    const co = coordenadasDeTexto(t);
+    if(!co){
+      toast(/goo\.gl|maps\.app/.test(t) ? 'Ese enlace corto no trae las coordenadas: ábrelo, y copia el enlace largo que aparece en el navegador (o mantén presionado el punto en Google Maps y copia las coordenadas)' : 'No encontré coordenadas en ese texto');
+      return;
+    }
+    await guardarUbicacionPedido(ped(b), {...co, fuente: 'enlace', revisar: false});
+    toast('Ubicación guardada');
+    renderDomicilios();
+  }));
+  box.querySelectorAll('.dom-buscar').forEach(b=>b.addEventListener('click', async ()=>{
+    const p = ped(b);
+    try{
+      const r = await geocodificar(direccionEntrega(p), domCiudad);
+      if(!r){ toast('Google no encontró esa dirección. Pega el enlace de la ubicación'); return; }
+      await guardarUbicacionPedido(p, r);
+      toast(r.revisar ? 'Ubicada, pero revísala en el mapa (Google no encontró la casa exacta)' : 'Ubicada');
+      renderDomicilios();
+    }catch(e){ avisarErrorMaps(e); }
+  }));
+  box.querySelectorAll('.dom-mensaje').forEach(b=>b.addEventListener('click', ()=>{
+    const g = b.closest('.dom-grupo'), k = g.dataset.grupo;
+    const txt = mensajeDomiciliario(k, grupos[k] || []);
+    const mb = g.querySelector('.dom-mensaje-box');
+    mb.querySelector('textarea').value = txt;
+    mb.style.display = '';
+    const wa = mb.querySelector('.dom-wa');
+    if(wa){
+      const d = configDomicilios.domiciliarios.find(x=>x.id === k);
+      let tel = (d.telefono || '').replace(/\D/g, '');
+      if(tel.length === 10) tel = '57' + tel;
+      wa.href = `https://wa.me/${tel}?text=${encodeURIComponent(txt)}`;
+    }
+  }));
+  box.querySelectorAll('.dom-copiar').forEach(b=>b.addEventListener('click', async ()=>{
+    const ta = b.closest('.dom-mensaje-box').querySelector('textarea');
+    try{ await navigator.clipboard.writeText(ta.value); toast('Mensaje copiado'); }
+    catch(e){ ta.select(); toast('Selecciona y copia el mensaje manualmente'); }
+  }));
+}
+function avisarErrorMaps(e){
+  const m = e && e.message;
+  if(m === 'sin-clave') toast('Primero pega la clave de Google Maps en Configuración de domicilios');
+  else if(m === 'no-carga') toast('No se pudo cargar Google Maps. Revisa la conexión y la clave');
+  else { console.error(e); toast('Google no respondió. Intenta de nuevo en un momento'); }
+}
+
+// ---------- Eventos de la pestaña ----------
+document.getElementById('domFecha').addEventListener('change', e=>{ domFecha = e.target.value || hoyLocal(); domRutas = {}; renderDomicilios(); });
+document.getElementById('domCiudad').addEventListener('change', e=>{ domCiudad = e.target.value; domRutas = {}; renderDomicilios(); });
+document.getElementById('btnDomGuardarClave').addEventListener('click', async ()=>{
+  const k = document.getElementById('domMapsKey').value.trim();
+  const cambio = k !== (configDomicilios.mapsKey || '');
+  configDomicilios.mapsKey = k;
+  await guardarConfigDomicilios();
+  toast(k ? 'Clave guardada' : 'Clave borrada');
+  if(cambio && gmaps) toast('Clave guardada. Recarga la app para usar la nueva clave');
+  renderDomicilios();
+});
+document.querySelectorAll('.btn-dom-salida').forEach(b=>b.addEventListener('click', async ()=>{
+  const ci = b.dataset.ciudad;
+  const dir = document.querySelector(`.dom-salida[data-ciudad="${ci}"]`).value.trim();
+  if(!dir){ toast('Escribe la dirección de la cocina'); return; }
+  let ub = coordenadasDeTexto(dir);
+  if(!ub){
+    try{ ub = await geocodificar(dir, ci); }
+    catch(e){ avisarErrorMaps(e); return; }
+    if(!ub){ toast('Google no encontró esa dirección. Pega el enlace de Google Maps de la cocina'); return; }
+  }
+  configDomicilios.salidas = {...configDomicilios.salidas, [ci]: {direccion: dir, lat: ub.lat, lng: ub.lng}};
+  await guardarConfigDomicilios();
+  toast(ub.revisar ? `Salida de ${ci} guardada: revisa en el mapa que el 🏠 esté en el sitio correcto` : `Salida de ${ci} guardada`);
+  domRutas = {};
+  renderDomicilios();
+}));
+document.getElementById('btnDomAgregarRepartidor').addEventListener('click', async ()=>{
+  const nombre = document.getElementById('domNuevoNombre').value.trim().replace(/\s+/g, ' ');
+  const ciudad = document.getElementById('domNuevoCiudad').value;
+  const telefono = document.getElementById('domNuevoTelefono').value.trim();
+  if(!nombre){ toast('Escribe el nombre del domiciliario'); return; }
+  if(configDomicilios.domiciliarios.some(d=>normalizarTxt(d.nombre) === normalizarTxt(nombre) && (d.ciudad || '') === ciudad)){ toast('Ese domiciliario ya está'); return; }
+  configDomicilios.domiciliarios = [...configDomicilios.domiciliarios, {id: uid(), nombre, ciudad, telefono}];
+  await guardarConfigDomicilios();
+  ['domNuevoNombre', 'domNuevoTelefono'].forEach(id=>document.getElementById(id).value = '');
+  toast('Domiciliario agregado');
+  renderDomicilios();
+});
+document.getElementById('domDomiciliariosLista').addEventListener('click', async e=>{
+  const b = e.target.closest('[data-del-dom]');
+  if(!b) return;
+  const d = configDomicilios.domiciliarios.find(x=>x.id === b.dataset.delDom);
+  if(!d || !confirm(`¿Quitar a ${d.nombre} de la lista? (sus entregas ya asignadas quedan como "Sin asignar")`)) return;
+  configDomicilios.domiciliarios = configDomicilios.domiciliarios.filter(x=>x.id !== d.id);
+  await guardarConfigDomicilios();
+  renderDomicilios();
+});
+document.getElementById('btnDomUbicarTodas').addEventListener('click', async ()=>{
+  const faltan = entregasDelDia().filter(p=>!ubicacionPedido(p) && direccionEntrega(p));
+  if(!faltan.length){ toast('Todas las entregas con dirección ya están ubicadas'); return; }
+  let ok = 0, revisar = 0, no = 0, error = null;
+  await conAvisoGuardando('Ubicando direcciones…', async ()=>{
+    for(const p of faltan){
+      try{
+        const r = await geocodificar(direccionEntrega(p), domCiudad);
+        if(r){ await guardarUbicacionPedido(p, r); ok++; if(r.revisar) revisar++; } else no++;
+      }catch(e){ error = e; return; }
+    }
+  });
+  if(error && !ok){ avisarErrorMaps(error); renderDomicilios(); return; }
+  toast(`${ok} ubicada(s)${revisar ? `, ${revisar} para revisar en el mapa` : ''}${no ? `, ${no} sin encontrar (pega su enlace)` : ''}`);
+  renderDomicilios();
+});
+document.getElementById('btnDomRepartir').addEventListener('click', async ()=>{
+  const ids = Array.from(document.querySelectorAll('.dom-hoy:checked')).map(c=>c.value);
+  await conAvisoGuardando('Repartiendo entregas…', ()=>repartirEntregas(ids));
+});
+document.getElementById('btnDomOrdenar').addEventListener('click', async ()=>{
+  const lista = entregasDelDia();
+  if(!lista.length){ toast('No hay entregas para ordenar'); return; }
+  const dc = domiciliariosCiudad();
+  // con un solo domiciliario, todo se le asigna a él
+  if(dc.length === 1){ for(const p of lista) if(p.domiciliarioId !== dc[0].id) await guardarPedidoCampos(p, {domiciliarioId: dc[0].id}); }
+  let todasGoogle = true;
+  await conAvisoGuardando('Ordenando rutas…', async ()=>{
+    const grupos = gruposEntregas();
+    for(const [k, l] of Object.entries(grupos)) if(!(await ordenarRutaGrupo(k, l))) todasGoogle = false;
+  });
+  const sinUb = lista.filter(p=>!ubicacionPedido(p)).length;
+  toast((todasGoogle ? 'Rutas ordenadas con Google' : 'Rutas ordenadas por cercanía (Google no disponible: revisa la clave)') + (sinUb ? ` · ${sinUb} sin ubicar quedaron al final` : ''));
+  renderDomicilios();
+});
+
+function refrescarDomiciliosSiVisible(){
+  const v = document.getElementById('view-domicilios');
+  if(!v || !v.classList.contains('active')) return;
+  const foco = document.activeElement;
+  if(foco && v.contains(foco) && (foco.tagName === 'INPUT' || foco.tagName === 'TEXTAREA')) return; // no borrar lo que se está escribiendo
+  renderDomicilios();
+}
 
 // ================= REPORTE =================
 document.getElementById('btnGenerarReporte').addEventListener('click', ()=>{
