@@ -6270,6 +6270,7 @@ function ubicacionPedido(ped){
 }
 async function guardarUbicacionPedido(ped, ub){
   const ubic = {lat: Math.round(ub.lat * 1e6) / 1e6, lng: Math.round(ub.lng * 1e6) / 1e6, direccion: direccionEntrega(ped), fuente: ub.fuente || 'manual', revisar: !!ub.revisar, fecha: new Date().toISOString()};
+  if(ub.encontrada) ubic.encontrada = ub.encontrada;
   if(esDireccionDelCliente(ped)){
     const c = clienteDe(ped);
     const act = {...c, ubicacion: ubic};
@@ -6335,20 +6336,77 @@ function mostrarAvisoMapa(t){
   a.innerHTML = t ? esc(t) : '';
   a.style.display = t ? '' : 'none';
 }
+// Zona de cada ciudad (incluye área metropolitana) para que Google busque ahí primero
+const AREA_CIUDAD = {
+  'Barranquilla': {south: 10.80, west: -74.98, north: 11.12, east: -74.68, depto: 'Atlántico'},
+  'Bogotá': {south: 4.45, west: -74.25, north: 4.85, east: -73.98, depto: 'Cundinamarca'}
+};
+// Convierte una dirección como la escribe la gente ("Cl 30 # 20 - 10 apto 301", "KR52 No.76-110 torre 2")
+// a la forma que Google entiende ("Calle 30 #20-10"). Devuelve {principal, resto}.
+function limpiarDireccionCO(t){
+  let x = (t || '').replace(/[ \s]+/g, ' ').trim();
+  const tipos = [
+    [/^(av(?:enida|da)?\.?\s*(?:calle|cll|cl)|ac)\.?\s*(?=\d)/i, 'Avenida Calle '],
+    [/^(av(?:enida|da)?\.?\s*(?:carrera|cra|kra|kr|cr)|ak)\.?\s*(?=\d)/i, 'Avenida Carrera '],
+    [/^(calle|cll|clle|cl|cal)\.?\s*(?=\d)/i, 'Calle '],
+    [/^(carrera|carr|kra|krr|kr|cra|crr|cr|k)\.?\s*(?=\d)/i, 'Carrera '],
+    [/^(transversal|transv|trans|trv|tv|tr)\.?\s*(?=\d)/i, 'Transversal '],
+    [/^(diagonal|diag|dg)\.?\s*(?=\d)/i, 'Diagonal '],
+    [/^(circular|circ|cq)\.?\s*(?=\d)/i, 'Circular '],
+    [/^(avenida|avda|av)\.?\s+/i, 'Avenida ']
+  ];
+  for(const [re, nuevo] of tipos){ if(re.test(x)){ x = x.replace(re, nuevo); break; } }
+  // número de la vía, placa y número de la casa: "Calle 84B bis # 45 A - 20"
+  const num = '\\d+\\s?[a-zA-Z]?(?![a-zA-Z])(?:\\s?bis)?(?:\\s?[a-zA-Z](?![a-zA-Z]))?(?:\\s(?:sur|este)\\b)?';
+  const re = new RegExp('^(Avenida Calle|Avenida Carrera|Calle|Carrera|Transversal|Diagonal|Circular)\\s+' + '(' + num + ')' +
+    '\\.?\\s*(?:#|n[°ºo]\\.?|nro\\.?|num\\.?|numero|número)?\\s*(' + num + ')\\.?\\s*(?:-|–|\\.|\\s)\\s*(\\d+)\\b(.*)$', 'i');
+  const m = x.match(re);
+  const limpio = v=>{
+    const cp = (v.match(/\s(sur|este)$/i) || [])[1];
+    const base = v.replace(/\s(sur|este)$/i, '').replace(/\s+/g, '').replace(/^(\d+)([a-z])(?!is)/i, (a, n, l)=>n + l.toUpperCase()).replace(/bis/i, ' Bis');
+    return base + (cp ? ' ' + cp.charAt(0).toUpperCase() + cp.slice(1).toLowerCase() : '');
+  };
+  if(m){
+    const via = m[1] + ' ' + limpio(m[2]);
+    return {principal: `${via} #${limpio(m[3])}-${m[4]}`, resto: m[5].replace(/^[\s,;.\-]+/, '').trim()};
+  }
+  // no tiene la forma Calle/Carrera: se quita lo que va después de apto, torre, conjunto…
+  const corte = x.search(/[,;]?\s+(apto|apt|apartamento|torre|piso|local|oficina|ofc|edificio|edif|conjunto|conj|cjto|unidad|interior|int|bloque|porter[ií]a|frente a|cerca a|al lado)\b/i);
+  return {principal: corte > 0 ? x.slice(0, corte).trim() : x, resto: corte > 0 ? x.slice(corte).replace(/^[\s,;]+/, '') : ''};
+}
 async function geocodificar(direccion, ciudad){
   const g = await cargarGoogleMaps();
   const {Geocoder} = await g.importLibrary('geocoding');
   const geocoder = new Geocoder();
-  const resp = await geocoder.geocode({address: `${direccion}, ${ciudad}, Colombia`, region: 'co', componentRestrictions: {country: 'CO'}});
-  const r = resp && resp.results && resp.results[0];
-  if(!r) return null;
-  const loc = r.geometry.location;
-  const lat = typeof loc.lat === 'function' ? loc.lat() : loc.lat, lng = typeof loc.lng === 'function' ? loc.lng() : loc.lng;
-  const tipo = r.geometry.location_type || '';
-  const enCiudad = (r.address_components || []).some(c=>normalizarTxt(c.long_name).includes(normalizarTxt(ciudad).replace(/ d\.?c\.?$/, '')));
-  // dudosa: Google no encontró la casa exacta (solo la calle o el barrio) o la ubicó en otra ciudad
-  const revisar = !!r.partial_match || !['ROOFTOP', 'RANGE_INTERPOLATED'].includes(tipo) || !enCiudad;
-  return {lat, lng, fuente: 'google', revisar, encontrada: r.formatted_address || ''};
+  const area = AREA_CIUDAD[ciudad];
+  const sufijo = `, ${ciudad}${area ? ', ' + area.depto : ''}, Colombia`;
+  const {principal} = limpiarDireccionCO(direccion);
+  // se prueba primero la dirección limpia y luego tal cual está escrita
+  const intentos = [...new Set([principal, (direccion || '').trim()].filter(Boolean))];
+  let primero = null;
+  for(let k = 0; k < intentos.length; k++){
+    let resp;
+    try{
+      resp = await geocoder.geocode({address: intentos[k] + sufijo, region: 'co', componentRestrictions: {country: 'CO'},
+        ...(area ? {bounds: {south: area.south, west: area.west, north: area.north, east: area.east}} : {})});
+    }catch(e){
+      // "sin resultados" no es un error: se prueba la siguiente forma de la dirección
+      if((e && e.code === 'ZERO_RESULTS') || /ZERO_RESULTS/.test(String((e && e.message) || e))) continue;
+      throw e;
+    }
+    const r = resp && resp.results && resp.results[0];
+    if(!r) continue;
+    const loc = r.geometry.location;
+    const lat = typeof loc.lat === 'function' ? loc.lat() : loc.lat, lng = typeof loc.lng === 'function' ? loc.lng() : loc.lng;
+    const tipo = r.geometry.location_type || '';
+    const dentro = !area || (lat >= area.south && lat <= area.north && lng >= area.west && lng <= area.east);
+    // dudosa: Google no encontró la casa exacta (solo la calle o el barrio) o quedó fuera de la ciudad
+    const revisar = !!r.partial_match || !['ROOFTOP', 'RANGE_INTERPOLATED'].includes(tipo) || !dentro;
+    const res = {lat, lng, fuente: 'google', revisar, encontrada: r.formatted_address || ''};
+    if(dentro) return res;
+    if(!primero) primero = res;
+  }
+  return primero;
 }
 // Extrae coordenadas de un enlace de Google Maps / ubicación de WhatsApp o de "lat, lng"
 function coordenadasDeTexto(t){
@@ -6572,8 +6630,9 @@ async function dibujarMapa(grupos){
 function estadoUbicacionHTML(p){
   const ub = ubicacionPedido(p);
   if(!ub) return '<span class="dom-ub dom-ub-no">✗ Sin ubicar</span>';
-  if(ub.revisar) return '<span class="dom-ub dom-ub-rev">⚠ Revisar ubicación</span>';
-  return '<span class="dom-ub dom-ub-ok">✓ Ubicado</span>';
+  const g = ub.fuente === 'google' && ub.encontrada ? ` <span class="muted" style="font-size:12px;">(Google: ${esc(ub.encontrada)})</span>` : '';
+  if(ub.revisar) return '<span class="dom-ub dom-ub-rev">⚠ Revisar ubicación</span>' + g;
+  return '<span class="dom-ub dom-ub-ok">✓ Ubicado</span>' + g;
 }
 function renderDomicilios(){
   const vista = document.getElementById('view-domicilios');
@@ -6725,11 +6784,14 @@ function conectarDomicilios(grupos){
     catch(e){ ta.select(); toast('Selecciona y copia el mensaje manualmente'); }
   }));
 }
-function avisarErrorMaps(e){
-  const m = e && e.message;
-  if(m === 'sin-clave') toast('Primero pega la clave de Google Maps en Configuración de domicilios');
-  else if(m === 'no-carga') toast('No se pudo cargar Google Maps. Revisa la conexión y la clave');
-  else { console.error(e); toast('Google no respondió. Intenta de nuevo en un momento'); }
+function avisarErrorMaps(e, antes){
+  const m = (e && e.message) || '', c = (e && e.code) || '';
+  antes = antes || '';
+  if(m === 'sin-clave') toast(antes + 'Primero pega la clave de Google Maps en Configuración de domicilios');
+  else if(m === 'no-carga') toast(antes + 'No se pudo cargar Google Maps. Revisa la conexión y la clave');
+  else if(c === 'REQUEST_DENIED' || /REQUEST_DENIED/.test(m)) { console.error(e); toast(antes + 'Google rechazó la búsqueda: revisa que "Geocoding API" esté activada y marcada en las restricciones de la clave'); }
+  else if(c === 'OVER_QUERY_LIMIT' || /OVER_QUERY_LIMIT/.test(m)) { console.error(e); toast(antes + 'Google pidió esperar un momento (muchas búsquedas seguidas). Intenta de nuevo en un minuto'); }
+  else { console.error(e); toast(antes + 'Google no respondió. Intenta de nuevo en un momento'); }
 }
 
 // ---------- Eventos de la pestaña ----------
@@ -6793,7 +6855,7 @@ document.getElementById('btnDomUbicarTodas').addEventListener('click', async ()=
       }catch(e){ error = e; return; }
     }
   });
-  if(error && !ok){ avisarErrorMaps(error); renderDomicilios(); return; }
+  if(error){ avisarErrorMaps(error, ok ? `${ok} ubicada(s); ` : ''); renderDomicilios(); return; }
   toast(`${ok} ubicada(s)${revisar ? `, ${revisar} para revisar en el mapa` : ''}${no ? `, ${no} sin encontrar (pega su enlace)` : ''}`);
   renderDomicilios();
 });
